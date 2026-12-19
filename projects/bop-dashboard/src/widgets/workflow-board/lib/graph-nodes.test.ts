@@ -23,9 +23,9 @@ describe("buildGraphNodes", () => {
   it("เรียง node ตามลำดับ step และใส่ค่า retry เริ่มต้นเมื่อไม่ระบุ", () => {
     const nodes = buildGraphNodes([
       { bot_name: "http-status-checker", config: { url: "https://example.com" } },
-      { bot_name: "external-job", config: {}, task_queue: "remote", max_attempts: 5 },
+      { bot_name: "remote-report", config: {}, task_queue: "remote", max_attempts: 5 },
     ]);
-    expect(nodes.map((n) => n.botName)).toEqual(["http-status-checker", "external-job"]);
+    expect(nodes.map((n) => n.botName)).toEqual(["http-status-checker", "remote-report"]);
     expect(nodes[0].maxAttempts).toBe(DEFAULT_MAX_ATTEMPTS);
     expect(nodes[1].maxAttempts).toBe(5);
     expect(nodes[1].target).toBe("remote");

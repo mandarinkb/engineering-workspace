@@ -192,8 +192,8 @@ export function StepsEditor({ steps, onChange, bots }: StepsEditorProps) {
           </div>
 
           {/* Dispatch mode: local bot (default) / remote Temporal task queue /
-              Kubernetes Job hybrid — ดู EXTERNAL-JOB-BOT-TODO.md,
-              REMOTE-JOB-WORKER-TODO.md, K8S-JOB-HYBRID-EXECUTION-TODO.md ฝั่ง backend
+              Kubernetes Job hybrid — ดู REMOTE-JOB-WORKER-TODO.md,
+              K8S-JOB-HYBRID-EXECUTION-TODO.md ฝั่ง backend
               สำหรับความหมายเต็มๆ ของแต่ละทางเลือก bot_name ด้านบนยังจำเป็นต้องเลือก
               เสมอไม่ว่าโหมดไหน (ใช้เป็นแค่ label ใน StepResult ถ้าไม่ใช่ local — ไม่ได้
               ใช้ lookup อะไรฝั่ง backend เลยตอนนั้น) */}

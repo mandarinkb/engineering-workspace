@@ -32,7 +32,6 @@ import (
 	"bop/internal/domain/logger"
 	"bop/internal/domain/schedule"
 	"bop/internal/domain/workflow"
-	"bop/internal/external/bots/externaljob"
 	"bop/internal/external/bots/httpstatus"
 	"bop/internal/external/k8s"
 	"bop/internal/external/temporal"
@@ -100,7 +99,6 @@ func run() error {
 	defer closeDB()
 	activities := temporal.NewActivities(appLogger)
 	activities.Register(httpstatus.New())
-	activities.Register(externaljob.New())
 
 	// ขั้นตอนที่ 3: สร้างและเริ่ม Temporal Worker — ตัวนี้คือ process ที่ poll งานจาก
 	// Task Queue จริงๆ (RegisterWorkflow ผูก "ชื่อ workflow type" เข้ากับ temporal.Execute,

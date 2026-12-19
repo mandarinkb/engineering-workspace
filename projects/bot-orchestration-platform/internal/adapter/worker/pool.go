@@ -207,7 +207,7 @@ func (p *Pool) run(b bot.Bot, j job.Job, done chan<- *job.Job) {
 
 	// ขั้นตอนที่ 2: สร้าง context ที่มี timeout ผูกกับ job นี้โดยเฉพาะ และเก็บ cancel
 	// function ไว้ใน map เพื่อให้ Cancel() ข้างบนสามารถหามาเรียกได้ทีหลัง — ถ้า job ระบุ
-	// TimeoutSeconds ของตัวเองมา (เช่น bot ที่ทำงานนานผิดปกติอย่าง externaljob) ใช้ค่านั้น
+	// TimeoutSeconds ของตัวเองมา (เช่น bot ที่ทำงานนานผิดปกติ) ใช้ค่านั้น
 	// แทน p.timeout กลางของ pool ทั้งก้อน มิฉะนั้น (ค่าเริ่มต้น 0) ใช้ p.timeout ตามเดิม
 	timeout := p.timeout
 	if j.TimeoutSeconds > 0 {

@@ -28,9 +28,9 @@ type Step struct {
 	Config  bot.Config `json:"config"`
 	// TimeoutSeconds คือ StartToCloseTimeout เฉพาะของ step นี้ (หน่วยวินาที) — ถ้าเป็น 0
 	// (ไม่ได้ระบุมา) Execute (internal/external/temporal/workflow.go) จะใช้ defaultActivityTimeout กลางแทน เพิ่ม field
-	// นี้ด้วยเหตุผลเดียวกับ job.Job.TimeoutSeconds: bot บางตัว (เช่น externaljob) ใช้เวลา
-	// ทำงานนานกว่า 30 วินาทีที่เป็นค่าเริ่มต้นของทั้งระบบมาก ต้องกำหนดได้ต่อ step แทนที่จะ
-	// บังคับใช้ค่าเดียวกันทุก step ในทุก workflow (ดู EXTERNAL-JOB-BOT-TODO.md)
+	// นี้ด้วยเหตุผลเดียวกับ job.Job.TimeoutSeconds: บาง step (เช่นงานภายนอก) ใช้เวลาทำงาน
+	// นานกว่า 30 วินาทีที่เป็นค่าเริ่มต้นของทั้งระบบมาก ต้องกำหนดได้ต่อ step แทนที่จะ
+	// บังคับใช้ค่าเดียวกันทุก step ในทุก workflow
 	TimeoutSeconds int `json:"timeout_seconds,omitempty"`
 	// MaxAttempts คือจำนวน Attempt สูงสุดของ step นี้ (≥ 1) ก่อนจะกลายเป็น Failed Step — nil
 	// (ไม่ได้ระบุมา) Execute (internal/external/temporal/workflow.go) ใช้ค่าเริ่มต้น 3 แทน เป็น
@@ -84,7 +84,7 @@ type K8sJobSpec struct {
 	// Command override entrypoint ของ image (ไม่บังคับ — ถ้าไม่ระบุใช้ ENTRYPOINT เดิมของ
 	// image นั้น)
 	Command []string `json:"command,omitempty"`
-	// Args คือ argument ที่ส่งต่อให้ container (เช่น jobcode flag คล้าย externaljob)
+	// Args คือ argument ที่ส่งต่อให้ container (เช่น jobcode flag)
 	Args []string `json:"args,omitempty"`
 	// Env คือ environment variable เพิ่มเติมที่ set ให้ container
 	Env map[string]string `json:"env,omitempty"`

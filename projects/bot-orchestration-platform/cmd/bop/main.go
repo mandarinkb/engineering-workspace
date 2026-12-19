@@ -33,7 +33,6 @@ import (
 	"bop/internal/adapter/worker"
 	"bop/internal/domain/job"
 	"bop/internal/domain/logger"
-	"bop/internal/external/bots/externaljob"
 	"bop/internal/external/bots/httpstatus"
 	"bop/internal/external/temporal"
 	"bop/internal/external/webhook"
@@ -87,7 +86,6 @@ func run() error {
 	// ขั้นตอนที่ 3: register bot ทุกชนิดที่ระบบรู้จักไว้ที่นี่ที่เดียว — การเพิ่ม bot
 	// ชนิดใหม่ในอนาคตแค่เพิ่มบรรทัด pool.Register(...) ตรงนี้ ไม่ต้องแก้โค้ดที่อื่นเลย
 	pool.Register(httpstatus.New())
-	pool.Register(externaljob.New())
 
 	// ขั้นตอนที่ 4: ต่อ Temporal client — ใช้แค่ "อ่าน" สถานะ workflow run ผ่าน
 	// GET /workflow-runs (ดู internal/adapter/http/list_workflow_runs.go) เท่านั้น ไม่ได้ใช้สั่งรัน

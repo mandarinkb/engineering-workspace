@@ -1,5 +1,7 @@
 # TODO: External Job Runner Bot (รัน jobcode จาก Go binary ภายนอกผ่าน BOP)
 
+> **เลิกใช้แล้ว ([ADR 0005](docs/adr/0005-remove-external-job-bot.md)):** Bot `external-job` ถูกลบออกจากระบบ (BOP ไม่รันงานภายนอกในเครื่องเดียวกับตัวเอง) เอกสารนี้เก็บไว้เป็นประวัติการตัดสินใจ โค้ดเดิมอยู่ที่ git tag `archive/external-job-bot`
+
 > **สถานะ**: **Implement เสร็จแล้ว** (session ถัดจากที่เขียนแผนนี้ไว้) — Open Questions ทั้ง 6 ข้อถูกถามและตอบครบแล้ว (ดูหัวข้อด้านล่าง) โค้ดอยู่ที่ `internal/bots/externaljob/`, register แล้วทั้ง `cmd/bop/main.go` และ `cmd/bop-worker/main.go`, มี unit test ครบ, `go build`/`go vet`/`go test -race ./...` ผ่านหมด — สิ่งที่ยังไม่ทำ: ยังไม่ทดสอบกับ binary จริงของเจ้าของ repo (ยังไม่มีให้ทดสอบตอนเขียนโค้ดนี้ ใช้ path placeholder ไว้ก่อน) และยังไม่ containerize (Phase 2.1)
 
 ## บริบท

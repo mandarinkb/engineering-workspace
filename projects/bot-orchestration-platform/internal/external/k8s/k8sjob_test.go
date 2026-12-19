@@ -69,7 +69,7 @@ func markFirstJobAs(t *testing.T, clientset *fake.Clientset, namespace string, s
 
 // TestRunKubernetesJob_MissingImage ทดสอบว่าไม่ระบุ Image มาเลย ต้องได้ error ที่ห่อเป็น
 // sdktemporal.ApplicationError ชนิด "ConfigError" (non-retryable) — เหตุผลเดียวกับ
-// bot.ConfigError ของ httpstatus/externaljob: config ผิด/ขาด retry กี่ครั้งก็ผลลัพธ์เดิม
+// bot.ConfigError ของ httpstatus: config ผิด/ขาด retry กี่ครั้งก็ผลลัพธ์เดิม
 func TestRunKubernetesJob_MissingImage(t *testing.T) {
 	clientset := fake.NewSimpleClientset()
 	activities := NewJobActivities(clientset, "default", memlogger.New())
@@ -130,7 +130,7 @@ func TestRunKubernetesJob_Success(t *testing.T) {
 // TestRunKubernetesJob_Failure ทดสอบว่า Job ที่ Status.Failed>0 คืน error ธรรมดา (ไม่ใช่
 // ApplicationError ชนิด ConfigError) — K8s ไม่มีแนวคิด "config error" ของตัวเอง แยกแยะ
 // ไม่ได้จากภายนอกว่า container fail เพราะอะไร จึงถือเป็น error ธรรมดา/retryable เป็น
-// default (เหมือนที่ตัดสินใจไว้กับ externaljob ตอน exit code ไม่ใช่ 0)
+// default
 func TestRunKubernetesJob_Failure(t *testing.T) {
 	clientset := fake.NewSimpleClientset()
 	activities := NewJobActivities(clientset, "default", memlogger.New())
