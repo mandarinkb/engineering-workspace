@@ -46,7 +46,8 @@ func (e Event) Message() string {
 		return fmt.Sprintf("BOP: มี Workflow Run ล้มเหลว %d รายการตั้งแต่ %s (มากเกินกว่าจะแจ้งทีละรายการ)", e.Count, e.Since.Local().Format("2006-01-02 15:04:05"))
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "BOP: Workflow Run ล้มเหลว — %s (%s)", e.WorkflowName, e.Status)
+	// ใช้ workflow ID เป็นหัวข้อ: workflow_name จาก API เป็นชนิด workflow ("Execute") เหมือนกันทุก Run บอกอะไรไม่ได้
+	fmt.Fprintf(&b, "BOP: Workflow Run ล้มเหลว — %s (%s)", e.WorkflowID, e.Status)
 	if e.ScheduleID != "" {
 		fmt.Fprintf(&b, "\nSchedule: %s", e.ScheduleID)
 	}

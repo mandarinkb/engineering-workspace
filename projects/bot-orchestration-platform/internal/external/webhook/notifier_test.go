@@ -46,7 +46,7 @@ func TestNotify_PostsJSONPayloadWithBothTextFields(t *testing.T) {
 		t.Fatalf("body is not JSON: %v (%s)", err, gotBody)
 	}
 	for _, k := range []string{"text", "content"} {
-		if s, _ := p[k].(string); !strings.Contains(s, "check") || !strings.Contains(s, "connection refused") || !strings.Contains(s, "http://dash/workflow-runs/wf-1") {
+		if s, _ := p[k].(string); !strings.Contains(s, "wf-1") || !strings.Contains(s, "connection refused") || !strings.Contains(s, "http://dash/workflow-runs/wf-1") {
 			t.Errorf("%s = %q, want the readable summary with workflow, error and link", k, s)
 		}
 	}

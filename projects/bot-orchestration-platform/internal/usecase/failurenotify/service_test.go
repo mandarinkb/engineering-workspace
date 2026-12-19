@@ -283,6 +283,27 @@ func TestPollOnce_DoesNotResendWhenCursorStorageHasCoarserPrecision(t *testing.T
 	}
 }
 
+func TestPollOnce_CooldownKeyForAdHocRunsIsTheWorkflowNameNotTheWorkflowType(t *testing.T) {
+	// Run ที่สั่งเองไม่มี schedule และ workflow_name ที่ API ให้มาเป็นชนิด "Execute" เหมือนกันทุกตัว: ต้องแยกตามชื่อที่อยู่หน้า workflow ID
+	e := newEnv(t, failurenotify.WithCooldown(10*time.Minute))
+	_ = e.poll(t)
+	hash := "0123456789abcdef0123456789abcdef"
+	mk := func(id string, minute int) workflow.RunSummary {
+		r := failedRun(id, t0.Add(time.Duration(minute)*time.Minute), t0.Add(time.Duration(minute)*time.Minute+time.Second), "")
+		r.WorkflowName = "Execute"
+		return r
+	}
+	e.runs.runs = []workflow.RunSummary{mk("backup-"+hash, 1), mk("report-"+hash, 2), mk("backup-"+hash+"x", 3)}
+	e.runs.runs[2].WorkflowID = "backup-ffffffffffffffffffffffffffffffff"
+	e.now = t0.Add(4 * time.Minute)
+	if err := e.poll(t); err != nil {
+		t.Fatal(err)
+	}
+	if len(e.notifier.events) != 2 {
+		t.Fatalf("want backup and report notified, second backup suppressed; got %d events", len(e.notifier.events))
+	}
+}
+
 func ids(events []runalert.Event) string {
 	s := ""
 	for i, e := range events {

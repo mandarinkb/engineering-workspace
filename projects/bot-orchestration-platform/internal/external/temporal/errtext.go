@@ -21,7 +21,7 @@ var (
 func humanizeError(msg string) string {
 	cleaned := activityErrorPrefix.ReplaceAllString(msg, "")
 	cleaned = applicationErrorMarker.ReplaceAllString(cleaned, "")
-	cleaned = strings.TrimSpace(cleaned)
+	cleaned = dropRepeatedCauses(strings.TrimSpace(cleaned))
 	if cleaned == "" {
 		return msg
 	}
@@ -36,4 +36,34 @@ func humanizeStepErrors(steps []wfdomain.StepResult) []wfdomain.StepResult {
 		}
 	}
 	return steps
+}
+
+// dropRepeatedCauses ตัดสาเหตุที่ถูกต่อซ้ำ: error ที่ห่อกันหลายชั้นถูกพิมพ์เป็น "ข้อความ: สาเหตุ1: สาเหตุ2 …" โดยที่
+// แต่ละชั้นเป็นส่วนท้ายของชั้นก่อนหน้าทั้งหมด (เช่น `dial tcp: connect: refused: connect: refused: refused`)
+// ตัดส่วนท้าย ": X" ออกถ้า X เป็นส่วนท้ายของข้อความก่อนหน้าอยู่แล้ว ทำซ้ำจนไม่มีอะไรให้ตัด
+func dropRepeatedCauses(msg string) string {
+	for {
+		trimmed, ok := dropOneRepeatedCause(msg)
+		if !ok {
+			return msg
+		}
+		msg = trimmed
+	}
+}
+
+func dropOneRepeatedCause(msg string) (string, bool) {
+	const sep = ": "
+	// ลองส่วนท้ายที่ยาวที่สุดก่อน (เริ่มจาก ": " ตัวซ้ายสุด) เพื่อตัดชั้นนอกสุดของโซ่ก่อน
+	for from := 0; ; {
+		i := strings.Index(msg[from:], sep)
+		if i < 0 {
+			return msg, false
+		}
+		i += from
+		tail := msg[i+len(sep):]
+		if head := msg[:i]; tail != "" && strings.HasSuffix(head, tail) {
+			return head, true
+		}
+		from = i + len(sep)
+	}
 }

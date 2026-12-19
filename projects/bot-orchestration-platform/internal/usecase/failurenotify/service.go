@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -206,11 +207,17 @@ func (s *Service) event(ctx context.Context, r workflow.RunSummary) runalert.Eve
 	return ev
 }
 
+// generatedSuffix คือส่วนท้ายที่ระบบต่อให้ workflow ID ของ Run ที่สั่งเอง ("<ชื่อ>-<hex 32 ตัว>" ดู
+// workflowrun.Service.Start)
+var generatedSuffix = regexp.MustCompile(`-[0-9a-f]{32}$`)
+
+// cooldownKey คือกลุ่มที่นับ cooldown ร่วมกัน: Schedule เดียวกัน หรือ Run ที่สั่งเองที่ชื่อเดียวกัน
+// (workflow_name จาก API เป็นชนิด "Execute" เหมือนกันทุก Run จึงใช้ชื่อที่อยู่หน้า workflow ID แทน)
 func cooldownKey(r workflow.RunSummary) string {
 	if r.ScheduleID != "" {
 		return "schedule:" + r.ScheduleID
 	}
-	return "workflow:" + r.WorkflowName
+	return "workflow:" + generatedSuffix.ReplaceAllString(r.WorkflowID, "")
 }
 
 // MemoryCursor เก็บ cursor ในหน่วยความจำ (ใช้เมื่อไม่มีฐานข้อมูล และในเทสต์) หายเมื่อ restart

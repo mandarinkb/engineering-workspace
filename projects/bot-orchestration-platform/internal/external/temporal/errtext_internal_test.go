@@ -33,6 +33,12 @@ func TestHumanizeError(t *testing.T) {
 			activityPrefix + "activity StartToClose timeout (type: StartToClose)",
 			"activity StartToClose timeout (type: StartToClose)",
 		},
+		{
+			"สาเหตุที่ถูกห่อซ้ำหลายชั้น (แต่ละชั้นเป็นส่วนท้ายของชั้นก่อน) เหลือชั้นเดียว",
+			activityPrefix + `bot: request failed: Get "http://x:1/": dial tcp x:1: connect: connection refused (type: wrapError, retryable: true): Get "http://x:1/": dial tcp x:1: connect: connection refused (type: wrapError, retryable: true): dial tcp x:1: connect: connection refused (type: wrapError, retryable: true): connect: connection refused (type: wrapError, retryable: true): connection refused (type: errorString, retryable: true)`,
+			`bot: request failed: Get "http://x:1/": dial tcp x:1: connect: connection refused`,
+		},
+		{"ข้อความที่ซ้ำกันเองแต่ไม่ใช่โซ่ของสาเหตุไม่ถูกแตะ", "disk full: retry later: disk full soon", "disk full: retry later: disk full soon"},
 		{"ข้อความทั่วไปไม่แตะ", "boom", "boom"},
 		{"ว่างเป็นว่าง", "", ""},
 		{
