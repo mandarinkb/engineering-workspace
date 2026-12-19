@@ -142,7 +142,8 @@ func (e *Engine) GetRun(ctx context.Context, workflowID string) (*wfdomain.RunDe
 
 	return &wfdomain.RunDetail{
 		RunSummary: toRunSummary(desc.WorkflowExecutionInfo),
-		Steps:      steps,
+		// error ของ Step ถูกตัดข้อมูลภายในของ Temporal ออกตรงนี้ จึงสะอาดทั้งใน dashboard และข้อความแจ้งเตือน
+		Steps: humanizeStepErrors(steps),
 	}, nil
 }
 

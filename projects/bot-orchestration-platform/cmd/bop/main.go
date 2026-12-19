@@ -19,6 +19,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"strconv"
@@ -35,10 +36,12 @@ import (
 	"bop/internal/external/bots/externaljob"
 	"bop/internal/external/bots/httpstatus"
 	"bop/internal/external/temporal"
+	"bop/internal/external/webhook"
 	memlogger "bop/internal/pkg/logger"
 	"bop/internal/repository/memory"
 	"bop/internal/repository/postgres"
 	authuc "bop/internal/usecase/auth"
+	"bop/internal/usecase/failurenotify"
 	jobuc "bop/internal/usecase/job"
 	"bop/internal/usecase/logretention"
 	scheduleuc "bop/internal/usecase/schedule"
@@ -138,6 +141,15 @@ func run() error {
 	stopRetention := startLogRetention(ctx, appLogger)
 	defer stopRetention()
 
+	// แจ้งเตือน Workflow Run ที่ล้มเหลวผ่าน webhook (ปิดอยู่ถ้าไม่ตั้ง BOP_FAILURE_WEBHOOK_URL) — ตั้งค่า
+	// ผิดให้พังตั้งแต่ start ดีกว่าเงียบไปแล้วไม่มีใครรู้ว่าไม่มีการแจ้งเตือน
+	notifyCfg, err := failureNotifierConfig(os.Getenv)
+	if err != nil {
+		return err
+	}
+	stopNotifier := startFailureNotifier(ctx, notifyCfg, runs, db)
+	defer stopNotifier()
+
 	// ถ้าไม่ใช่ CLI mode ให้เปิด HTTP API server ตามปกติ (ค่า default ของโปรแกรมนี้)
 	// db เป็น nil ในโหมด memory — ห้ามส่ง nil pointer เข้า WithDatabase (interface จะไม่เท่ากับ nil)
 	// /readyz จะได้ไม่ ping database ที่ไม่มี
@@ -230,6 +242,74 @@ func newLogger(db *pgxpool.Pool) apiLogger {
 		return memlogger.New()
 	}
 	return postgres.NewLogger(db)
+}
+
+// failureNotifierSettings คือค่าตั้งของงานแจ้งเตือน Run ที่ล้มเหลว (ดู docs/specs/run-failure-webhook.md)
+type failureNotifierSettings struct {
+	Enabled      bool
+	URL          string
+	DashboardURL string
+	Interval     time.Duration
+	Cooldown     time.Duration
+}
+
+// failureNotifierConfig อ่านค่าจาก env (ผ่านฟังก์ชัน get เพื่อทดสอบได้) ไม่ตั้ง BOP_FAILURE_WEBHOOK_URL = ปิด
+// ข้อความ error ไม่ใส่ค่า URL เพราะมักมี token
+func failureNotifierConfig(get func(string) string) (failureNotifierSettings, error) {
+	raw := get("BOP_FAILURE_WEBHOOK_URL")
+	if raw == "" {
+		return failureNotifierSettings{}, nil
+	}
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return failureNotifierSettings{}, errors.New("BOP_FAILURE_WEBHOOK_URL must be an http or https URL")
+	}
+	cfg := failureNotifierSettings{
+		Enabled: true, URL: raw, DashboardURL: get("BOP_DASHBOARD_ORIGIN"),
+		Interval: failurenotify.DefaultInterval, Cooldown: failurenotify.DefaultCooldown,
+	}
+	if v := get("BOP_FAILURE_WEBHOOK_INTERVAL_SECONDS"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 {
+			return failureNotifierSettings{}, errors.New("BOP_FAILURE_WEBHOOK_INTERVAL_SECONDS must be an integer of at least 1")
+		}
+		cfg.Interval = time.Duration(n) * time.Second
+	}
+	if v := get("BOP_FAILURE_WEBHOOK_COOLDOWN_SECONDS"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 {
+			return failureNotifierSettings{}, errors.New("BOP_FAILURE_WEBHOOK_COOLDOWN_SECONDS must be an integer of at least 0")
+		}
+		cfg.Cooldown = time.Duration(n) * time.Second
+	}
+	return cfg, nil
+}
+
+// startFailureNotifier เริ่มงานแจ้งเตือนใน goroutine แล้วคืนฟังก์ชันหยุดที่รอจน goroutine จบ (ต้องเรียกก่อน
+// db.Close) — เก็บ cursor ใน PostgreSQL เมื่อมีฐานข้อมูล ไม่งั้นเก็บในหน่วยความจำ (หายเมื่อ restart)
+func startFailureNotifier(ctx context.Context, cfg failureNotifierSettings, runs failurenotify.RunSource, db *pgxpool.Pool) (stop func()) {
+	if !cfg.Enabled {
+		return func() {}
+	}
+	var cursor failurenotify.CursorStore = failurenotify.NewMemoryCursor()
+	if db != nil {
+		cursor = postgres.NewFailureNotifyCursor(db)
+	} else {
+		log.Print("failure notify: no BOP_DATABASE_URL, the cursor is kept in memory and resets on restart")
+	}
+	svc := failurenotify.NewService(runs, webhook.New(cfg.URL), cursor,
+		failurenotify.WithBaseURL(cfg.DashboardURL), failurenotify.WithInterval(cfg.Interval), failurenotify.WithCooldown(cfg.Cooldown))
+	ctx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		svc.Run(ctx)
+	}()
+	log.Printf("failure notify: sending failed Workflow Runs to the configured webhook every %s", cfg.Interval)
+	return func() {
+		cancel()
+		<-done
+	}
 }
 
 // startLogRetention เริ่มงานลบ log ตามอายุใน goroutine ถ้า l ลบ log ได้ (PostgreSQL) แล้วคืน
