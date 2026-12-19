@@ -1,0 +1,32 @@
+meta {
+  name: Create schedule with branching depends_on
+  type: http
+  seq: 25
+}
+
+post {
+  url: {{baseUrl}}/schedules
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "id": "bruno-dag-schedule",
+    "workflow_name": "bruno-schedule",
+    "steps": [
+      {"bot_name": "http-status-checker", "config": {"url": "http://bop-api:8080/healthz"}},
+      {"bot_name": "http-status-checker", "config": {"url": "http://bop-api:8080/healthz"}, "depends_on": [0]},
+      {"bot_name": "http-status-checker", "config": {"url": "http://bop-api:8080/healthz"}, "depends_on": [0]},
+      {"bot_name": "http-status-checker", "config": {"url": "http://bop-api:8080/healthz"}, "depends_on": [1]},
+      {"bot_name": "http-status-checker", "config": {"url": "http://bop-api:8080/healthz"}, "depends_on": [2]}
+    ],
+    "spec": {"interval_seconds": 3600}
+  }
+}
+
+tests {
+  test("ตอบ 201 เมื่อ depends_on ถูกต้อง (ผังตัวอย่าง 5 Step)", function () {
+    expect(res.getStatus()).to.equal(201);
+  });
+}

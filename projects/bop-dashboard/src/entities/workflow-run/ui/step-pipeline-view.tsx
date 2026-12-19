@@ -1,5 +1,6 @@
-import { buildPipelineNodes } from "../lib/pipeline";
+import { buildPipelineNodes, isDagRun } from "../lib/pipeline";
 import type { StepResult } from "../model/types";
+import { DagRunView } from "./dag-run-view";
 import { PipelineNode } from "./pipeline-node";
 
 interface StepPipelineViewProps {
@@ -13,6 +14,12 @@ interface StepPipelineViewProps {
 // เหตุผลเต็มๆ ที่ lib/pipeline.ts) — ถ้า backend รองรับ condition-based relationship
 // จริง (many-to-many ข้าม workflow) ในอนาคต ค่อยพิจารณาสลับไปใช้ library กราฟจริงจัง
 export function StepPipelineView({ steps, runStatus }: StepPipelineViewProps) {
+  // Run ที่มี depends_on: backend ส่ง status/depends_on ของทุก Step มาให้ วาดเป็นกราฟแตกแขนงตามจริง
+  // (Run สายตรงและ Run เก่าทั้งหมดไม่มี status จึงเข้าทางเดิมด้านล่าง)
+  if (isDagRun(steps)) {
+    return <DagRunView steps={steps} />;
+  }
+
   const nodes = buildPipelineNodes(steps, runStatus);
 
   if (nodes.length === 0) {

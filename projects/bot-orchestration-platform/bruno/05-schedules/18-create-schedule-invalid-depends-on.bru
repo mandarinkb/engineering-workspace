@@ -1,0 +1,29 @@
+meta {
+  name: Create schedule with depends_on on the first step
+  type: http
+  seq: 24
+}
+
+post {
+  url: {{baseUrl}}/schedules
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "id": "bruno-invalid-depends-on",
+    "workflow_name": "bruno-schedule",
+    "steps": [
+      {"bot_name": "http-status-checker", "config": {"url": "http://bop-api:8080/healthz"}, "depends_on": [0]}
+    ],
+    "spec": {"interval_seconds": 3600}
+  }
+}
+
+tests {
+  test("ตอบ 400 พร้อมข้อความที่บอกชื่อ field และไม่สร้าง Schedule", function () {
+    expect(res.getStatus()).to.equal(400);
+    expect(res.getBody()).to.include("steps[0].depends_on");
+  });
+}

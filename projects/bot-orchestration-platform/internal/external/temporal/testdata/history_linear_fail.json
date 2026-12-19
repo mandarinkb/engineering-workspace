@@ -1,0 +1,472 @@
+{
+  "events":  [
+    {
+      "eventId":  "1",
+      "eventTime":  "2026-12-19T06:07:32.234761613Z",
+      "eventType":  "EVENT_TYPE_WORKFLOW_EXECUTION_STARTED",
+      "taskId":  "20972025",
+      "workflowExecutionStartedEventAttributes":  {
+        "workflowType":  {
+          "name":  "Execute"
+        },
+        "taskQueue":  {
+          "name":  "bop-workflows",
+          "kind":  "TASK_QUEUE_KIND_NORMAL"
+        },
+        "input":  {
+          "payloads":  [
+            {
+              "metadata":  {
+                "encoding":  "anNvbi9wbGFpbg=="
+              },
+              "data":  "eyJuYW1lIjoiZGVtby1yZXBsYXktZmFpbCIsInN0ZXBzIjpbeyJib3RfbmFtZSI6Imh0dHAtc3RhdHVzLWNoZWNrZXIiLCJjb25maWciOnsidXJsIjoiaHR0cDovL2JvcC1hcGk6ODA4MC9oZWFsdGh6In19LHsiYm90X25hbWUiOiJodHRwLXN0YXR1cy1jaGVja2VyIiwiY29uZmlnIjp7InVybCI6Imh0dHA6Ly8xMjcuMC4wLjE6MS8ifX0seyJib3RfbmFtZSI6Imh0dHAtc3RhdHVzLWNoZWNrZXIiLCJjb25maWciOnsidXJsIjoiaHR0cDovL2JvcC1hcGk6ODA4MC9oZWFsdGh6In19XX0="
+            }
+          ]
+        },
+        "workflowExecutionTimeout":  "0s",
+        "workflowRunTimeout":  "0s",
+        "workflowTaskTimeout":  "10s",
+        "originalExecutionRunId":  "01a28ce9-a58a-7b9c-8452-197a6ddd1490",
+        "identity":  "1@324b667f3339@",
+        "firstExecutionRunId":  "01a28ce9-a58a-7b9c-8452-197a6ddd1490",
+        "attempt":  1,
+        "firstWorkflowTaskBackoff":  "0s",
+        "header":  {},
+        "workflowId":  "demo-replay-fail-20f35ba216456ad3cc4534e4f15720c9"
+      }
+    },
+    {
+      "eventId":  "2",
+      "eventTime":  "2026-12-19T06:07:32.234837869Z",
+      "eventType":  "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId":  "20972026",
+      "workflowTaskScheduledEventAttributes":  {
+        "taskQueue":  {
+          "name":  "bop-workflows",
+          "kind":  "TASK_QUEUE_KIND_NORMAL"
+        },
+        "startToCloseTimeout":  "10s",
+        "attempt":  1
+      }
+    },
+    {
+      "eventId":  "3",
+      "eventTime":  "2026-12-19T06:07:32.243362266Z",
+      "eventType":  "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId":  "20972031",
+      "workflowTaskStartedEventAttributes":  {
+        "scheduledEventId":  "2",
+        "identity":  "1@08acb017877c@",
+        "requestId":  "f4cd7b71-5b41-44a1-bf51-e4383c04252a",
+        "historySizeBytes":  "580",
+        "workerVersion":  {
+          "buildId":  "c4cbb59c2c89b0e311381a8bb5cf3c1e"
+        }
+      }
+    },
+    {
+      "eventId":  "4",
+      "eventTime":  "2026-12-19T06:07:32.250977261Z",
+      "eventType":  "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId":  "20972035",
+      "workflowTaskCompletedEventAttributes":  {
+        "scheduledEventId":  "2",
+        "startedEventId":  "3",
+        "identity":  "1@08acb017877c@",
+        "workerVersion":  {
+          "buildId":  "c4cbb59c2c89b0e311381a8bb5cf3c1e"
+        },
+        "sdkMetadata":  {
+          "langUsedFlags":  [
+            3
+          ],
+          "sdkName":  "temporal-go",
+          "sdkVersion":  "1.47.0"
+        },
+        "meteringMetadata":  {}
+      }
+    },
+    {
+      "eventId":  "5",
+      "eventTime":  "2026-12-19T06:07:32.251031355Z",
+      "eventType":  "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "taskId":  "20972036",
+      "activityTaskScheduledEventAttributes":  {
+        "activityId":  "5",
+        "activityType":  {
+          "name":  "RunStep"
+        },
+        "taskQueue":  {
+          "name":  "bop-workflows",
+          "kind":  "TASK_QUEUE_KIND_NORMAL"
+        },
+        "header":  {},
+        "input":  {
+          "payloads":  [
+            {
+              "metadata":  {
+                "encoding":  "anNvbi9wbGFpbg=="
+              },
+              "data":  "eyJib3RfbmFtZSI6Imh0dHAtc3RhdHVzLWNoZWNrZXIiLCJjb25maWciOnsidXJsIjoiaHR0cDovL2JvcC1hcGk6ODA4MC9oZWFsdGh6In19"
+            },
+            {
+              "metadata":  {
+                "encoding":  "anNvbi9wbGFpbg=="
+              },
+              "data":  "MA=="
+            }
+          ]
+        },
+        "scheduleToCloseTimeout":  "0s",
+        "scheduleToStartTimeout":  "0s",
+        "startToCloseTimeout":  "30s",
+        "heartbeatTimeout":  "0s",
+        "workflowTaskCompletedEventId":  "4",
+        "retryPolicy":  {
+          "initialInterval":  "1s",
+          "backoffCoefficient":  2,
+          "maximumInterval":  "60s",
+          "maximumAttempts":  3,
+          "nonRetryableErrorTypes":  [
+            "ConfigError",
+            "UnknownBot"
+          ]
+        },
+        "useWorkflowBuildId":  true
+      }
+    },
+    {
+      "eventId":  "6",
+      "eventTime":  "2026-12-19T06:07:32.256147259Z",
+      "eventType":  "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+      "taskId":  "20972042",
+      "activityTaskStartedEventAttributes":  {
+        "scheduledEventId":  "5",
+        "identity":  "1@08acb017877c@",
+        "requestId":  "e3662011-b74e-41cb-b532-d65c222ca3c4",
+        "attempt":  1,
+        "workerVersion":  {
+          "buildId":  "c4cbb59c2c89b0e311381a8bb5cf3c1e"
+        }
+      }
+    },
+    {
+      "eventId":  "7",
+      "eventTime":  "2026-12-19T06:07:32.263374390Z",
+      "eventType":  "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+      "taskId":  "20972043",
+      "activityTaskCompletedEventAttributes":  {
+        "result":  {
+          "payloads":  [
+            {
+              "metadata":  {
+                "encoding":  "anNvbi9wbGFpbg=="
+              },
+              "data":  "Imh0dHA6Ly9ib3AtYXBpOjgwODAvaGVhbHRoeiDihpIgMjAwIGluIDBzIg=="
+            }
+          ]
+        },
+        "scheduledEventId":  "5",
+        "startedEventId":  "6",
+        "identity":  "1@08acb017877c@"
+      }
+    },
+    {
+      "eventId":  "8",
+      "eventTime":  "2026-12-19T06:07:32.263381744Z",
+      "eventType":  "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId":  "20972044",
+      "workflowTaskScheduledEventAttributes":  {
+        "taskQueue":  {
+          "name":  "08acb017877c:4e7b55f9-66cf-4931-8dd4-387b261b3efc",
+          "kind":  "TASK_QUEUE_KIND_STICKY",
+          "normalName":  "bop-workflows"
+        },
+        "startToCloseTimeout":  "10s",
+        "attempt":  1
+      }
+    },
+    {
+      "eventId":  "9",
+      "eventTime":  "2026-12-19T06:07:32.270492118Z",
+      "eventType":  "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId":  "20972048",
+      "workflowTaskStartedEventAttributes":  {
+        "scheduledEventId":  "8",
+        "identity":  "1@08acb017877c@",
+        "requestId":  "4310d1d2-da26-49e7-ac73-59b1d4ed4dfd",
+        "historySizeBytes":  "1422",
+        "workerVersion":  {
+          "buildId":  "c4cbb59c2c89b0e311381a8bb5cf3c1e"
+        }
+      }
+    },
+    {
+      "eventId":  "10",
+      "eventTime":  "2026-12-19T06:07:32.277215429Z",
+      "eventType":  "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId":  "20972052",
+      "workflowTaskCompletedEventAttributes":  {
+        "scheduledEventId":  "8",
+        "startedEventId":  "9",
+        "identity":  "1@08acb017877c@",
+        "workerVersion":  {
+          "buildId":  "c4cbb59c2c89b0e311381a8bb5cf3c1e"
+        },
+        "sdkMetadata":  {},
+        "meteringMetadata":  {}
+      }
+    },
+    {
+      "eventId":  "11",
+      "eventTime":  "2026-12-19T06:07:32.277252697Z",
+      "eventType":  "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "taskId":  "20972053",
+      "activityTaskScheduledEventAttributes":  {
+        "activityId":  "11",
+        "activityType":  {
+          "name":  "RunStep"
+        },
+        "taskQueue":  {
+          "name":  "bop-workflows",
+          "kind":  "TASK_QUEUE_KIND_NORMAL"
+        },
+        "header":  {},
+        "input":  {
+          "payloads":  [
+            {
+              "metadata":  {
+                "encoding":  "anNvbi9wbGFpbg=="
+              },
+              "data":  "eyJib3RfbmFtZSI6Imh0dHAtc3RhdHVzLWNoZWNrZXIiLCJjb25maWciOnsidXJsIjoiaHR0cDovLzEyNy4wLjAuMToxLyJ9fQ=="
+            },
+            {
+              "metadata":  {
+                "encoding":  "anNvbi9wbGFpbg=="
+              },
+              "data":  "MQ=="
+            }
+          ]
+        },
+        "scheduleToCloseTimeout":  "0s",
+        "scheduleToStartTimeout":  "0s",
+        "startToCloseTimeout":  "30s",
+        "heartbeatTimeout":  "0s",
+        "workflowTaskCompletedEventId":  "10",
+        "retryPolicy":  {
+          "initialInterval":  "1s",
+          "backoffCoefficient":  2,
+          "maximumInterval":  "60s",
+          "maximumAttempts":  3,
+          "nonRetryableErrorTypes":  [
+            "ConfigError",
+            "UnknownBot"
+          ]
+        },
+        "useWorkflowBuildId":  true
+      }
+    },
+    {
+      "eventId":  "12",
+      "eventTime":  "2026-12-19T06:07:35.298926054Z",
+      "eventType":  "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+      "taskId":  "20972064",
+      "activityTaskStartedEventAttributes":  {
+        "scheduledEventId":  "11",
+        "identity":  "1@08acb017877c@",
+        "requestId":  "3e7d704c-d364-48de-ae45-2e9dd05777fa",
+        "attempt":  3,
+        "lastFailure":  {
+          "message":  "http-status-checker: request failed: Get \"http://127.0.0.1:1/\": dial tcp 127.0.0.1:1: connect: connection refused",
+          "source":  "GoSDK",
+          "cause":  {
+            "message":  "Get \"http://127.0.0.1:1/\": dial tcp 127.0.0.1:1: connect: connection refused",
+            "source":  "GoSDK",
+            "cause":  {
+              "message":  "dial tcp 127.0.0.1:1: connect: connection refused",
+              "source":  "GoSDK",
+              "cause":  {
+                "message":  "connect: connection refused",
+                "source":  "GoSDK",
+                "cause":  {
+                  "message":  "connection refused",
+                  "source":  "GoSDK",
+                  "applicationFailureInfo":  {
+                    "type":  "Errno"
+                  }
+                },
+                "applicationFailureInfo":  {
+                  "type":  "SyscallError"
+                }
+              },
+              "applicationFailureInfo":  {
+                "type":  "OpError"
+              }
+            },
+            "applicationFailureInfo":  {
+              "type":  "Error"
+            }
+          },
+          "applicationFailureInfo":  {
+            "type":  "wrapError"
+          }
+        },
+        "workerVersion":  {
+          "buildId":  "c4cbb59c2c89b0e311381a8bb5cf3c1e"
+        }
+      }
+    },
+    {
+      "eventId":  "13",
+      "eventTime":  "2026-12-19T06:07:35.306159788Z",
+      "eventType":  "EVENT_TYPE_ACTIVITY_TASK_FAILED",
+      "taskId":  "20972065",
+      "activityTaskFailedEventAttributes":  {
+        "failure":  {
+          "message":  "http-status-checker: request failed: Get \"http://127.0.0.1:1/\": dial tcp 127.0.0.1:1: connect: connection refused",
+          "source":  "GoSDK",
+          "cause":  {
+            "message":  "Get \"http://127.0.0.1:1/\": dial tcp 127.0.0.1:1: connect: connection refused",
+            "source":  "GoSDK",
+            "cause":  {
+              "message":  "dial tcp 127.0.0.1:1: connect: connection refused",
+              "source":  "GoSDK",
+              "cause":  {
+                "message":  "connect: connection refused",
+                "source":  "GoSDK",
+                "cause":  {
+                  "message":  "connection refused",
+                  "source":  "GoSDK",
+                  "applicationFailureInfo":  {
+                    "type":  "Errno"
+                  }
+                },
+                "applicationFailureInfo":  {
+                  "type":  "SyscallError"
+                }
+              },
+              "applicationFailureInfo":  {
+                "type":  "OpError"
+              }
+            },
+            "applicationFailureInfo":  {
+              "type":  "Error"
+            }
+          },
+          "applicationFailureInfo":  {
+            "type":  "wrapError"
+          }
+        },
+        "scheduledEventId":  "11",
+        "startedEventId":  "12",
+        "identity":  "1@08acb017877c@",
+        "retryState":  "RETRY_STATE_MAXIMUM_ATTEMPTS_REACHED"
+      }
+    },
+    {
+      "eventId":  "14",
+      "eventTime":  "2026-12-19T06:07:35.306165534Z",
+      "eventType":  "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId":  "20972066",
+      "workflowTaskScheduledEventAttributes":  {
+        "taskQueue":  {
+          "name":  "08acb017877c:4e7b55f9-66cf-4931-8dd4-387b261b3efc",
+          "kind":  "TASK_QUEUE_KIND_STICKY",
+          "normalName":  "bop-workflows"
+        },
+        "startToCloseTimeout":  "10s",
+        "attempt":  1
+      }
+    },
+    {
+      "eventId":  "15",
+      "eventTime":  "2026-12-19T06:07:35.310437519Z",
+      "eventType":  "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId":  "20972070",
+      "workflowTaskStartedEventAttributes":  {
+        "scheduledEventId":  "14",
+        "identity":  "1@08acb017877c@",
+        "requestId":  "9d24f8cd-2aff-45fa-a5ba-1140197afbe5",
+        "historySizeBytes":  "2970",
+        "workerVersion":  {
+          "buildId":  "c4cbb59c2c89b0e311381a8bb5cf3c1e"
+        }
+      }
+    },
+    {
+      "eventId":  "16",
+      "eventTime":  "2026-12-19T06:07:35.316445398Z",
+      "eventType":  "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId":  "20972074",
+      "workflowTaskCompletedEventAttributes":  {
+        "scheduledEventId":  "14",
+        "startedEventId":  "15",
+        "identity":  "1@08acb017877c@",
+        "workerVersion":  {
+          "buildId":  "c4cbb59c2c89b0e311381a8bb5cf3c1e"
+        },
+        "sdkMetadata":  {},
+        "meteringMetadata":  {}
+      }
+    },
+    {
+      "eventId":  "17",
+      "eventTime":  "2026-12-19T06:07:35.316471044Z",
+      "eventType":  "EVENT_TYPE_WORKFLOW_EXECUTION_FAILED",
+      "taskId":  "20972075",
+      "workflowExecutionFailedEventAttributes":  {
+        "failure":  {
+          "message":  "activity error",
+          "source":  "GoSDK",
+          "cause":  {
+            "message":  "http-status-checker: request failed: Get \"http://127.0.0.1:1/\": dial tcp 127.0.0.1:1: connect: connection refused",
+            "source":  "GoSDK",
+            "cause":  {
+              "message":  "Get \"http://127.0.0.1:1/\": dial tcp 127.0.0.1:1: connect: connection refused",
+              "source":  "GoSDK",
+              "cause":  {
+                "message":  "dial tcp 127.0.0.1:1: connect: connection refused",
+                "source":  "GoSDK",
+                "cause":  {
+                  "message":  "connect: connection refused",
+                  "source":  "GoSDK",
+                  "cause":  {
+                    "message":  "connection refused",
+                    "source":  "GoSDK",
+                    "applicationFailureInfo":  {
+                      "type":  "Errno"
+                    }
+                  },
+                  "applicationFailureInfo":  {
+                    "type":  "SyscallError"
+                  }
+                },
+                "applicationFailureInfo":  {
+                  "type":  "OpError"
+                }
+              },
+              "applicationFailureInfo":  {
+                "type":  "Error"
+              }
+            },
+            "applicationFailureInfo":  {
+              "type":  "wrapError"
+            }
+          },
+          "activityFailureInfo":  {
+            "scheduledEventId":  "11",
+            "startedEventId":  "12",
+            "identity":  "1@08acb017877c@",
+            "activityType":  {
+              "name":  "RunStep"
+            },
+            "activityId":  "11",
+            "retryState":  "RETRY_STATE_MAXIMUM_ATTEMPTS_REACHED"
+          }
+        },
+        "retryState":  "RETRY_STATE_RETRY_POLICY_NOT_SET",
+        "workflowTaskCompletedEventId":  "16"
+      }
+    }
+  ]
+}

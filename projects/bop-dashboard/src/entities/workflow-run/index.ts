@@ -4,6 +4,7 @@ export * from "./lib/pipeline";
 export * from "./lib/run-list";
 export * from "./lib/run-status";
 export * from "./model/types";
+export * from "./ui/dag-run-view";
 export * from "./ui/pipeline-node";
 export * from "./ui/step-pipeline-view";
 export * from "./ui/step-result-list";

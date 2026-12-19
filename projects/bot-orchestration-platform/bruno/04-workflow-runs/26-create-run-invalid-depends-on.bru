@@ -1,0 +1,29 @@
+meta {
+  name: Create workflow run with depends_on pointing forward
+  type: http
+  seq: 26
+}
+
+post {
+  url: {{baseUrl}}/workflow-runs
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "workflow_name": "bruno-invalid-depends-on",
+    "steps": [
+      {"bot_name": "http-status-checker", "config": {"url": "http://bop-api:8080/healthz"}},
+      {"bot_name": "http-status-checker", "config": {"url": "http://bop-api:8080/healthz"}, "depends_on": [2]},
+      {"bot_name": "http-status-checker", "config": {"url": "http://bop-api:8080/healthz"}}
+    ]
+  }
+}
+
+tests {
+  test("ตอบ 400 พร้อมข้อความที่บอกชื่อ field เมื่อ depends_on ชี้ Step ถัดไป", function () {
+    expect(res.getStatus()).to.equal(400);
+    expect(res.getBody()).to.include("steps[1].depends_on");
+  });
+}

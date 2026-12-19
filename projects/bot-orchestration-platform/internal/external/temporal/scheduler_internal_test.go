@@ -171,6 +171,22 @@ func TestScheduledSteps_DecodesStepsFromActionArgs(t *testing.T) {
 	}
 }
 
+func TestScheduledSteps_KeepsDependsOn(t *testing.T) {
+	want := []wfdomain.Step{
+		{BotName: "a"},
+		{BotName: "b", DependsOn: []int{0}},
+		{BotName: "c", DependsOn: []int{0}},
+		{BotName: "d", DependsOn: []int{1, 2}},
+	}
+	got, err := scheduledSteps(scheduledAction(t, "Execute", wfdomain.Workflow{Name: "dag", Steps: want}))
+	if err != nil {
+		t.Fatalf("scheduledSteps: %v", err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("steps = %+v, want %+v", got, want)
+	}
+}
+
 func TestScheduledSteps_EmptyForOtherWorkflowTypes(t *testing.T) {
 	got, err := scheduledSteps(scheduledAction(t, "SomeoneElsesWorkflow", "not a bop workflow"))
 	if err != nil {

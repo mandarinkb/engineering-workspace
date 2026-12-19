@@ -37,6 +37,14 @@ type Step struct {
 	// pointer ไม่ใช่ int เฉยๆ เพราะต้องแยก "ไม่ส่งมา" ออกจาก "ส่ง 0 มา" ซึ่งเป็นค่าที่ไม่ถูกต้อง
 	// และต้องตอบ 400 (ดู ValidateSteps)
 	MaxAttempts *int `json:"max_attempts,omitempty"`
+	// DependsOn คือ index (ในลิสต์ steps) ของ Step ที่ต้องสำเร็จก่อน Step นี้จึงเริ่มได้ ชี้ได้เฉพาะ
+	// Step ก่อนหน้า (index น้อยกว่าของตัวเอง) ลำดับในลิสต์จึงเป็น topological order เสมอ
+	// กฎของทั้ง Workflow (ดู ResolveDependencies): ไม่มี Step ใดระบุ depends_on เลย = โหมดเดิม
+	// (แต่ละ Step รอ Step ก่อนหน้า) ถ้ามีอย่างน้อยหนึ่ง Step ระบุ = โหมดชัดเจน ทุก Step ใช้เฉพาะ
+	// depends_on ที่ระบุ และ Step ที่ไม่ระบุคือ root (เริ่มทันที) ไม่ใช้ "ว่าง = รอตัวก่อนหน้า" ต่อ Step
+	// เพราะ omitempty ทิ้ง slice ว่างตอน serialize จึงแยก "ไม่ระบุ" ออกจาก "root" ไม่ได้
+	// (ดู docs/specs/step-dependencies.md)
+	DependsOn []int `json:"depends_on,omitempty"`
 	// TaskQueue คือชื่อ Temporal Task Queue ที่ Activity ของ step นี้จะถูกส่งไปให้รัน — ถ้า
 	// เป็นค่าว่าง (ไม่ได้ระบุมา) ใช้ task queue เดียวกับตัว workflow เอง (TaskQueueName คงที่
 	// "bop-workflows") ซึ่งมีแค่ cmd/bop-worker เป็นคน poll อยู่ ทำให้ Activities.RunStep
@@ -95,6 +103,7 @@ func (s Step) Clone() Step {
 		n := *s.MaxAttempts
 		s.MaxAttempts = &n
 	}
+	s.DependsOn = slices.Clone(s.DependsOn)
 	if s.K8sJob != nil {
 		k := *s.K8sJob
 		k.Command = slices.Clone(k.Command)
@@ -106,15 +115,49 @@ func (s Step) Clone() Step {
 }
 
 // ValidateSteps ตรวจค่าต่อ Step ที่ client ส่งมา ใช้ร่วมกันทั้ง Schedule และ ad-hoc Workflow Run
-// เพื่อให้กฎเดียวกันทั้งสองทาง — ตอนนี้ตรวจแค่ max_attempts (ถ้าส่งมาต้อง ≥ 1) เพราะ 0 หรือติดลบ
-// จะถูก Temporal ตีความเป็น "ลองใหม่ไม่จำกัด" ซึ่งคือปัญหาที่ field นี้มาแก้พอดี
+// เพื่อให้กฎเดียวกันทั้งสองทาง — ตรวจ max_attempts (ถ้าส่งมาต้อง ≥ 1) เพราะ 0 หรือติดลบจะถูก
+// Temporal ตีความเป็น "ลองใหม่ไม่จำกัด" ซึ่งคือปัญหาที่ field นี้มาแก้พอดี และตรวจ depends_on:
+// แต่ละ index ต้องอยู่ในช่วง 0 ≤ d < i (ชี้ได้เฉพาะ Step ก่อนหน้า จึงไม่มีวนลูป) และไม่ซ้ำกัน
 func ValidateSteps(steps []Step) error {
 	for i, s := range steps {
 		if s.MaxAttempts != nil && *s.MaxAttempts < 1 {
 			return fmt.Errorf("steps[%d].max_attempts ต้องมากกว่าหรือเท่ากับ 1", i)
 		}
+		seen := make(map[int]bool, len(s.DependsOn))
+		for _, d := range s.DependsOn {
+			if i == 0 {
+				return fmt.Errorf("steps[0].depends_on ต้องว่าง เพราะ Step แรกไม่มี Step ก่อนหน้าให้รอ")
+			}
+			if d < 0 || d >= i {
+				return fmt.Errorf("steps[%d].depends_on มี index %d ที่ไม่ถูกต้อง ต้องชี้ Step ก่อนหน้า (0 ถึง %d)", i, d, i-1)
+			}
+			if seen[d] {
+				return fmt.Errorf("steps[%d].depends_on มี index %d ซ้ำ", i, d)
+			}
+			seen[d] = true
+		}
 	}
 	return nil
+}
+
+// ResolveDependencies คืน dependency ของแต่ละ Step (index ของ Step ที่ต้องรอ) ตามกฎของทั้ง
+// Workflow: ไม่มี Step ใดระบุ depends_on = โหมดเดิม (Step i รอ Step i-1, Step 0 ไม่รอใคร)
+// มิฉะนั้นใช้ depends_on ตามที่ระบุเท่านั้น (Step ที่ไม่ระบุคือ root) ใช้ร่วมกันทั้งตัวรัน
+// workflow และตัวสร้างผลลัพธ์ เพื่อให้ตีความตรงกันทุกที่ — รับลิสต์ที่ผ่าน ValidateSteps แล้ว
+func ResolveDependencies(steps []Step) [][]int {
+	deps := make([][]int, len(steps))
+	explicit := HasExplicitDependencies(steps)
+	for i, s := range steps {
+		switch {
+		case explicit:
+			if len(s.DependsOn) > 0 {
+				deps[i] = slices.Clone(s.DependsOn)
+			}
+		case i > 0:
+			deps[i] = []int{i - 1}
+		}
+	}
+	return deps
 }
 
 // Workflow คือลำดับของ Step ที่ต้องรันเรียงกันตามลำดับ (step แรกสุดในลิสต์รันก่อนเสมอ)
@@ -136,4 +179,37 @@ type StepResult struct {
 	BotName   string `json:"bot_name"`
 	Summary   string `json:"summary,omitempty"` // มีค่าก็ต่อเมื่อ step นี้สำเร็จ
 	Error     string `json:"error,omitempty"`   // มีค่าก็ต่อเมื่อ step นี้ล้มเหลว
+
+	// ฟิลด์ข้างล่างนี้มีเฉพาะผลของ Workflow ที่มี depends_on (โหมดชัดเจน ดู
+	// docs/specs/step-dependencies.md) — ผลของโหมดเดิม (สายตรง) ไม่มี และ client ต้องตีความว่า
+	// "ไม่มี status = derive จาก error" และ "ไม่มี depends_on = รอ Step ก่อนหน้า"
+	//
+	// Status คือสถานะของ Step: pending (ยังไม่ถึงคิว), running, succeeded, failed, skipped
+	Status string `json:"status,omitempty"`
+	// DependsOn คือ index ของ Step ที่ Step นี้รอ (ว่าง = root)
+	DependsOn []int `json:"depends_on,omitempty"`
+	// SkippedBecause คือ index ของ Step ที่ล้มเหลวจริงอันเป็นต้นเหตุ (มีเฉพาะ status skipped) ชี้ไปที่
+	// Step ที่ failed เสมอ ไม่ใช่ Step ที่ถูกข้ามด้วยกัน
+	SkippedBecause *int `json:"skipped_because,omitempty"`
+}
+
+// ค่าที่เป็นไปได้ของ StepResult.Status
+const (
+	StatusPending   = "pending"
+	StatusRunning   = "running"
+	StatusSucceeded = "succeeded"
+	StatusFailed    = "failed"
+	StatusSkipped   = "skipped"
+)
+
+// HasExplicitDependencies บอกว่า Workflow นี้อยู่ในโหมดชัดเจนหรือไม่ (มีอย่างน้อยหนึ่ง Step ระบุ
+// depends_on) — Execute ใช้เลือกตัวรัน: โหมดเดิมใช้ตัวรันสายตรงเดิมทุกประการ จึง replay history
+// ของ Run ที่เริ่มก่อนมีฟีเจอร์นี้ได้โดยไม่ต้องมี marker ใน history (Run เก่าไม่มี depends_on ใน input)
+func HasExplicitDependencies(steps []Step) bool {
+	for _, s := range steps {
+		if len(s.DependsOn) > 0 {
+			return true
+		}
+	}
+	return false
 }

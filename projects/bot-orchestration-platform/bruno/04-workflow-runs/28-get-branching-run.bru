@@ -1,0 +1,34 @@
+meta {
+  name: Get branching workflow run (step 3 skipped, steps 2 and 4 still run)
+  type: http
+  seq: 28
+}
+
+get {
+  url: {{baseUrl}}/workflow-runs/{{branchingWorkflowId}}
+  body: none
+  auth: none
+}
+
+script:pre-request {
+  // step 1 ลอง 3 Attempt (backoff 1 แล้ว 2 วินาที) ขนานกับ step 2 และ 4 ที่สำเร็จเร็ว เผื่อ DNS ที่ล้มเหลว
+  // และเวลาเริ่ม Workflow Run เป็น 8 วินาทีเหมือน 07-get-failed-run
+  await bru.sleep(8000);
+}
+
+tests {
+  test("Run เป็น Failed เพราะ step 1 ล้ม แต่สายอื่นรันจนจบ และ step 3 ถูกข้าม", function () {
+    expect(res.getStatus()).to.equal(200);
+    const run = res.getBody();
+    expect(run.status).to.equal("Failed");
+    expect(run.steps).to.have.lengthOf(5);
+    expect(run.steps.map((s) => s.status)).to.deep.equal(["succeeded", "failed", "succeeded", "skipped", "succeeded"]);
+    expect(run.steps[1].error, "step 1 error").to.be.a("string").and.not.empty;
+    expect(run.steps[3].skipped_because).to.equal(1);
+  });
+
+  test("ส่ง depends_on ของแต่ละ Step กลับมา", function () {
+    const deps = res.getBody().steps.map((s) => s.depends_on || []);
+    expect(deps).to.deep.equal([[], [0], [0], [1], [2]]);
+  });
+}
