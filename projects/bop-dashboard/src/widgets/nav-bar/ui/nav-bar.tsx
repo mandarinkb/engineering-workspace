@@ -18,6 +18,8 @@ const NAV_LINKS = [
   { href: "/jobs", label: "Jobs", icon: "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" },
   // นาฬิกา
   { href: "/schedules", label: "Schedules", icon: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2" },
+  // ผัง workflow: กล่องสามใบเชื่อมกันด้วยเส้น
+  { href: "/workflows", label: "Workflows", icon: "M3 9h5v6H3zM16 4h5v6h-5zM16 14h5v6h-5zM8 12h4M12 7v10M12 7h4M12 17h4" },
   // workflow: โหนดเชื่อมกัน
   { href: "/workflow-runs", label: "Workflow Runs", icon: "M6 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM18 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM9 6h6a3 3 0 0 1 3 3v6M6 9v9a3 3 0 0 0 3 3h6" },
 ];

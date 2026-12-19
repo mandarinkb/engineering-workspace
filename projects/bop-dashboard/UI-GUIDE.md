@@ -25,6 +25,7 @@
   ├─ /schedules/new            สร้าง Schedule
   ├─ /schedules/{id}           รายละเอียดและปุ่มจัดการ
   └─ /schedules/{id}/edit      แก้ไข Schedule
+/workflows                     ผังขั้นตอน (steps) ของแต่ละ Schedule
 /workflow-runs                 ประวัติ Workflow Run
   ├─ /workflow-runs/new        สั่งรัน Workflow ครั้งเดียว
   └─ /workflow-runs/{id}       รายละเอียดของ run
@@ -43,6 +44,7 @@
 | Bots | รายการ Bot และสั่งรัน Job |
 | Jobs | ประวัติ Job |
 | Schedules | รายการ Schedule |
+| Workflows | ผังขั้นตอนของแต่ละ Schedule (ดู 1.10) |
 | Workflow Runs | ประวัติ Workflow Run |
 | Temporal UI ↗ | เปิด Temporal UI ในแท็บใหม่ (ที่อยู่ตั้งตอน build ผ่าน `NEXT_PUBLIC_TEMPORAL_UI_URL`) |
 
@@ -170,7 +172,18 @@ log ของ Job เก็บใน PostgreSQL นาน 30 วัน หลั
 | **Steps** | steps ของ Schedule (อ่านจาก Temporal) ถ้าเป็น Schedule ที่สร้างนอก BOP (เช่นจาก Temporal UI) อาจไม่มีข้อมูลนี้ |
 | **ประวัติการรันล่าสุด** | เวลาที่รันจริงและ workflow ID ของแต่ละรอบ |
 
-## 1.10 Workflow Runs (`/workflow-runs`)
+## 1.10 Workflows (`/workflows`)
+
+การ์ดหนึ่งใบต่อหนึ่ง Schedule แสดง steps เป็นผัง `START → step 1 → step 2 → … → END` (ใช้ Schedule เป็นตัวแทนของ "นิยาม workflow" เพราะ BOP ไม่มี entity workflow แยก)
+
+| ส่วน | หน้าที่ |
+|---|---|
+| หัวการ์ด | ID (คลิกไปหน้ารายละเอียด Schedule) · สถานะ active/paused · ตารางเวลา · ผลรันล่าสุด (คลิกไปหน้ารายละเอียด run) |
+| กล่อง step | ชื่อ Bot · โหมดรัน (Local Bot / Remote Task Queue / Kubernetes Job) · ปลายทาง (task queue หรือ image) · ค่า config · จำนวนครั้งที่ลองสูงสุด (ว่าง = 3) |
+
+ผังเป็นสายตรงเสมอ เพราะ BOP รัน step ตามลำดับ step ถัดไปเริ่มเมื่อก่อนหน้าสำเร็จ ยังไม่มีการแตกแขนง หน้านี้แสดงโครงสร้าง ไม่ได้แสดงสถานะรายขั้นของ run (ดูที่หน้ารายละเอียด Workflow Run)
+
+## 1.11 Workflow Runs (`/workflow-runs`)
 
 รีเฟรชเองทุก 10 วินาที
 
@@ -183,7 +196,7 @@ log ของ Job เก็บใน PostgreSQL นาน 30 วัน หลั
 | ตาราง Workflow ID · Schedule · Status · เริ่มเมื่อ | คลิก Workflow ID เข้าหน้ารายละเอียด คอลัมน์ Schedule เป็น "สั่งเอง" ถ้า run ไม่ได้มาจาก Schedule |
 | **โหลดเพิ่ม** | โหลด run หน้าถัดไปอีก 50 ตัว (ตัวกรองทำที่ server) |
 
-## 1.11 Run workflow (`/workflow-runs/new`)
+## 1.12 Run workflow (`/workflow-runs/new`)
 
 สั่งรัน steps ทันทีครั้งเดียว โดยไม่ต้องสร้าง Schedule
 
@@ -193,7 +206,7 @@ log ของ Job เก็บใน PostgreSQL นาน 30 วัน หลั
 | **Steps** | steps editor เหมือนหัวข้อ 1.8 |
 | **รันเลย** | เริ่ม run แล้วพาไปหน้ารายละเอียดของ run นั้น |
 
-## 1.12 Workflow Run detail (`/workflow-runs/{id}`)
+## 1.13 Workflow Run detail (`/workflow-runs/{id}`)
 
 หน้านี้ดึงสถานะใหม่ทุก 2 วินาทีขณะ run ยังรันอยู่ และหยุดเมื่อ run จบ (ป้ายสถานะกับ Pipeline เปลี่ยนเอง ไม่ต้อง reload)
 
@@ -204,7 +217,7 @@ log ของ Job เก็บใน PostgreSQL นาน 30 วัน หลั
 | **Pipeline** | ผังแนวนอน แต่ละกล่องคือ 1 step (ลำดับ, สถานะ, ชื่อ Bot, summary หรือ error) ถ้ายังรันอยู่จะมีกล่อง "กำลังทำงาน..." ต่อท้าย |
 | **List** | แสดงผลของแต่ละ step เป็นรายการ อ่านง่ายกว่าเมื่อ summary หรือ error ยาว |
 
-## 1.13 ช่วงรีเฟรชอัตโนมัติ
+## 1.14 ช่วงรีเฟรชอัตโนมัติ
 
 | หน้า | ทุกกี่วินาที |
 |---|---|
