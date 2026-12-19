@@ -47,7 +47,7 @@ export function StepsEditor({ steps, onChange, bots }: StepsEditorProps) {
     onChange(on ? enableDependencies(steps) : disableDependencies(steps));
   }
   function addStep() {
-    onChange(appendStep(steps, EMPTY_STEP));
+    onChange(appendStep(steps, EMPTY_STEP, explicit));
   }
   function removeStep(index: number) {
     onChange(removeStepAt(steps, index));

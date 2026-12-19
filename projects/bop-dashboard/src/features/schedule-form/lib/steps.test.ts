@@ -86,10 +86,19 @@ describe("dependency helpers", () => {
     expect(steps[0].depends_on).toEqual([]);
   });
 
-  it("appendStep: ตอนมี dependency ชัดเจน step ใหม่รอ step สุดท้าย ไม่งั้นไม่แนบ depends_on", () => {
+  it("appendStep: ตอนเปิดโหมดชัดเจน step ใหม่รอ step สุดท้าย ไม่งั้นไม่แนบ depends_on", () => {
     const empty: ScheduleStep = { bot_name: "", config: {} };
-    expect(appendStep([s("a", []), s("b", [0])], empty)[2].depends_on).toEqual([1]);
-    expect(appendStep([s("a"), s("b")], empty)[2].depends_on).toBeUndefined();
+    expect(appendStep([s("a", []), s("b", [0])], empty, true)[2].depends_on).toEqual([1]);
+    expect(appendStep([s("a"), s("b")], empty, false)[2].depends_on).toBeUndefined();
+  });
+
+  it("appendStep: เปิดโหมดชัดเจนตอนมี step เดียว (ยังไม่มี depends_on ให้เห็น) step ที่เพิ่มก็ต้องรอ step ก่อนหน้า", () => {
+    // regression: เดิมดูแค่ว่ามี depends_on หรือยัง จึงได้ step ใหม่ที่ไม่รอใครทั้งที่หน้าจอเปิดโหมดชัดเจนอยู่
+    const empty: ScheduleStep = { bot_name: "", config: {} };
+    const afterEnable = enableDependencies([s("a")]);
+    const added = appendStep(afterEnable, empty, true);
+    expect(added[1].depends_on).toEqual([0]);
+    expect(appendStep(added, empty, true)[2].depends_on).toEqual([1]);
   });
 
   it("removeStepAt: ลบแล้วเลื่อน index และต่อสายข้ามตัวที่ลบ (ผังผ่านตัวกลางไม่ขาด)", () => {

@@ -76,9 +76,10 @@ export function toggleDependency(steps: ScheduleStep[], index: number, dep: numb
   });
 }
 
-// appendStep เพิ่ม step ท้ายสุด: ในโหมดชัดเจน step ใหม่รอ step สุดท้ายเดิม (กรณีทั่วไปคือต่อท้ายสาย)
-export function appendStep(steps: ScheduleStep[], empty: ScheduleStep): ScheduleStep[] {
-  const explicit = hasExplicitDependencies(steps);
+// appendStep เพิ่ม step ท้ายสุด: ตอนเปิดโหมดชัดเจน step ใหม่รอ step สุดท้ายเดิม (กรณีทั่วไปคือต่อท้ายสาย)
+// ต้องรับ `explicit` จากผู้เรียกเพราะดูจาก steps อย่างเดียวไม่พอ: เปิดโหมดตอนมี step เดียวจะยังไม่มี
+// depends_on ให้เห็น (step แรกรอใครไม่ได้) แต่หน้าจอต้องถือว่าเป็นโหมดชัดเจนแล้ว
+export function appendStep(steps: ScheduleStep[], empty: ScheduleStep, explicit: boolean): ScheduleStep[] {
   const added: ScheduleStep = explicit && steps.length > 0 ? { ...empty, depends_on: [steps.length - 1] } : { ...empty };
   return [...steps, added];
 }
