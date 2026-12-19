@@ -1,0 +1,22 @@
+meta {
+  name: Create workflow run with an unknown job
+  type: http
+  seq: 25
+}
+
+post {
+  url: {{baseUrl}}/workflow-runs
+  body: json
+  auth: none
+}
+
+body:json {
+  {"workflow_name": "bruno-unknown-job", "steps": [{"bot_name": "bruno-no-such-job"}]}
+}
+
+tests {
+  test("ตอบ 400 unknown job แทนที่จะสร้าง Run ที่ค้าง", function () {
+    expect(res.getStatus()).to.equal(400);
+    expect(res.getBody()).to.include("unknown job");
+  });
+}

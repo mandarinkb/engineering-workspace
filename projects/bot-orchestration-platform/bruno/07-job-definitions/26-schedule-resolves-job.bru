@@ -1,0 +1,26 @@
+meta {
+  name: Create schedule using a registry job
+  type: http
+  seq: 26
+}
+
+post {
+  url: {{baseUrl}}/schedules
+  body: json
+  auth: none
+}
+
+body:json {
+  {"id": "bruno-runjob-schedule", "workflow_name": "bruno-runjob", "steps": [{"bot_name": "bruno-runjob", "config": {"report_id": "r1"}}], "spec": {"interval_seconds": 86400}}
+}
+
+tests {
+  test("ตอบ 201 และเก็บ task_queue กับค่าเริ่มต้นของ Job ลงใน Step", function () {
+    expect(res.getStatus()).to.equal(201);
+    const s = res.getBody().steps[0];
+    expect(s.bot_name).to.equal("bruno-runjob");
+    expect(s.task_queue).to.equal("bruno-no-worker-queue");
+    expect(s.timeout_seconds).to.equal(120);
+    expect(s.max_attempts).to.equal(2);
+  });
+}

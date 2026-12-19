@@ -33,6 +33,8 @@ type Service struct {
 	repo     jobdef.Repository
 	builtins func() []string
 	now      func() time.Time
+	probe    jobdef.WorkerProbe // nil = ไม่ทราบสถานะ worker
+	cache    workersCache
 }
 
 // NewService สร้าง Service — builtins คืนชื่อ Bot ที่ฝังอยู่ใน BOP (ชื่อ Job ในทะเบียนห้ามซ้ำกับชื่อเหล่านี้)

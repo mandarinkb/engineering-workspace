@@ -135,6 +135,7 @@ func (s *Server) routes() {
 		s.mux.HandleFunc("GET /job-definitions/{name}", s.handleGetJobDefinition)       // ดูรายการเดียว
 		s.mux.HandleFunc("PUT /job-definitions/{name}", s.handlePutJobDefinition)       // สร้างหรือแทนที่ทั้งก้อน (upsert)
 		s.mux.HandleFunc("DELETE /job-definitions/{name}", s.handleDeleteJobDefinition) // ลบรายการ
+		s.mux.HandleFunc("POST /job-definitions/{name}/runs", s.handleRunJobDefinition) // สั่งรัน Job นี้หนึ่งครั้ง (Workflow Run หนึ่ง Step)
 	}
 
 	s.mux.HandleFunc("POST /login", s.handleLogin)   // ตรวจ credential แล้วออก JWT ใส่ httpOnly cookie (roadmap ข้อ 1.8)

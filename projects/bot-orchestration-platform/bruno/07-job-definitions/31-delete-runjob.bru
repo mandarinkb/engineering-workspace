@@ -1,0 +1,17 @@
+meta {
+  name: Delete the job used by the run and schedule checks
+  type: http
+  seq: 31
+}
+
+delete {
+  url: {{baseUrl}}/job-definitions/bruno-runjob
+  body: none
+  auth: none
+}
+
+tests {
+  test("ตอบ 204", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}

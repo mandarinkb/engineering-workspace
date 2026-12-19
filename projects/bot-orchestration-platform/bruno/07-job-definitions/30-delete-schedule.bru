@@ -1,0 +1,17 @@
+meta {
+  name: Delete the schedule
+  type: http
+  seq: 30
+}
+
+delete {
+  url: {{baseUrl}}/schedules/bruno-runjob-schedule
+  body: none
+  auth: none
+}
+
+tests {
+  test("ตอบ 204", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}

@@ -1,0 +1,21 @@
+meta {
+  name: Create the job used by the run and schedule checks
+  type: http
+  seq: 20
+}
+
+put {
+  url: {{baseUrl}}/job-definitions/bruno-runjob
+  body: json
+  auth: none
+}
+
+body:json {
+  {"description": "ใช้ทดสอบการแปลง Step", "task_queue": "bruno-no-worker-queue", "config_schema": [{"key": "report_id", "label": "Report ID", "type": "text", "required": true}], "default_timeout_seconds": 120, "default_max_attempts": 2}
+}
+
+tests {
+  test("ตอบ 201 หรือ 200", function () {
+    expect([200, 201]).to.include(res.getStatus());
+  });
+}

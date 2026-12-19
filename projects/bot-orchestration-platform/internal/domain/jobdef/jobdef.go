@@ -111,3 +111,9 @@ func Validate(d Definition) error {
 	}
 	return nil
 }
+
+// WorkerProbe ถามว่าคิวหนึ่งมี worker ดึงงานอยู่กี่ตัว (ตอนนี้ implement ด้วย Temporal DescribeTaskQueue) ค่านี้เป็น
+// "ผู้ดึงคิวในไม่กี่นาทีที่ผ่านมา" ไม่ใช่การรับประกันว่าพร้อมรับงานเดี๋ยวนี้ — worker ที่เพิ่งดับอาจยังนับอยู่สั้นๆ
+type WorkerProbe interface {
+	PollerCount(ctx context.Context, taskQueue string) (int, error)
+}

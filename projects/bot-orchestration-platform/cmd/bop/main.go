@@ -128,8 +128,12 @@ func run() error {
 	// KUBERNETES-DEPLOYMENT-TODO.md หัวข้อ 3.4) credential admin เป็นตัวเดียวที่ระบบรู้จัก
 	// ตอนนี้เพราะยังไม่มี user database (BOP เป็น single-operator tool)
 	jobs := jobuc.NewService(repo, pool, appLogger)
-	runs := workflowrunuc.NewService(temporal.NewEngine(temporalClient), appLogger)
-	schedules := scheduleuc.NewService(temporal.NewScheduler(temporalClient))
+	// ทะเบียน Job (docs/specs/job-registry.md): แปลง Step ที่ชื่อ Job อยู่ในทะเบียนเป็นคิวของมันตอนสร้าง Run/Schedule
+	// และเสิร์ฟ /job-definitions เก็บใน PostgreSQL เมื่อมีฐานข้อมูล ไม่งั้นในหน่วยความจำ
+	registry := jobregistry.NewService(newJobDefinitionRepository(db), builtinBotNames(jobs),
+		jobregistry.WithWorkerProbe(temporal.NewQueueProbe(temporalClient)))
+	runs := workflowrunuc.NewService(temporal.NewEngine(temporalClient), appLogger, workflowrunuc.WithStepResolver(registry))
+	schedules := scheduleuc.NewService(temporal.NewScheduler(temporalClient), scheduleuc.WithStepResolver(registry))
 	auth := authuc.NewService(
 		[]byte(getenv("BOP_JWT_SECRET", "bop-dev-secret-change-me-before-deploying")),
 		getenv("BOP_ADMIN_USERNAME", "admin"),
@@ -154,9 +158,7 @@ func run() error {
 	// db เป็น nil ในโหมด memory — ห้ามส่ง nil pointer เข้า WithDatabase (interface จะไม่เท่ากับ nil)
 	// /readyz จะได้ไม่ ping database ที่ไม่มี
 	var serverOpts []apihttp.ServerOption
-	// ทะเบียน Job (docs/specs/job-registry.md): เก็บใน PostgreSQL เมื่อมีฐานข้อมูล ไม่งั้นในหน่วยความจำ (หายเมื่อ
-	// restart) ชื่อ Bot ที่ฝังอยู่ใช้กันไม่ให้ลงทะเบียนชื่อซ้ำ
-	serverOpts = append(serverOpts, apihttp.WithJobRegistry(jobregistry.NewService(newJobDefinitionRepository(db), builtinBotNames(jobs))))
+	serverOpts = append(serverOpts, apihttp.WithJobRegistry(registry))
 	if db != nil {
 		serverOpts = append(serverOpts, apihttp.WithDatabase(db))
 	}
