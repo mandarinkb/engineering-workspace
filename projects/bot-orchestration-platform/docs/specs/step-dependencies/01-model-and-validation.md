@@ -6,11 +6,11 @@ Spec: [step-dependencies.md](../step-dependencies.md)
 
 **Blocked by:** None (can start immediately)
 
-**Status:** todo
+**Status:** implemented, รอ deploy และรัน Bruno บน Mini PC (ยังไม่ done จนกว่าจะผ่าน)
 
-- [ ] `Step.DependsOn []int` พร้อมใช้กฎ "โหมดของทั้ง Workflow" (ไม่มีเลย = โหมดเดิม; มีหนึ่งตัว = ชัดเจนทั้งหมด)
-- [ ] `ValidateSteps` ตอบ error สำหรับ index นอกช่วง `0 ≤ d < i`, ซ้ำ, ชี้ตัวเอง/ข้างหน้า (unit test แบบตาราง)
-- [ ] `POST /workflow-runs`, `POST/PUT /schedules` ตอบ 400 พร้อมข้อความ `steps[i].depends_on` เมื่อไม่ถูกต้อง
-- [ ] `GET /schedules/{id}` ส่ง `depends_on` กลับมาตรงกับที่ตั้ง; Schedule เดิมที่ไม่มี field ยังอ่านได้
-- [ ] Bruno: request 400 ของ `depends_on` ผิด และสร้าง Schedule แบบมี `depends_on` แล้วอ่านกลับ ตามหลักใน `bruno/README.md`
-- [ ] golangci-lint ผ่าน
+- [x] `Step.DependsOn []int` พร้อมใช้กฎ "โหมดของทั้ง Workflow" (ไม่มีเลย = โหมดเดิม; มีหนึ่งตัว = ชัดเจนทั้งหมด)
+- [x] `ValidateSteps` ตอบ error สำหรับ index นอกช่วง `0 ≤ d < i`, ซ้ำ, ชี้ตัวเอง/ข้างหน้า (unit test แบบตาราง)
+- [x] `POST /workflow-runs`, `POST/PUT /schedules` ตอบ 400 พร้อมข้อความ `steps[i].depends_on` เมื่อไม่ถูกต้อง
+- [x] `GET /schedules/{id}` ส่ง `depends_on` กลับมาตรงกับที่ตั้ง; Schedule เดิมที่ไม่มี field ยังอ่านได้
+- [ ] Bruno (เขียนแล้ว รอรันบน stack จริง): request 400 ของ `depends_on` ผิด และสร้าง Schedule แบบมี `depends_on` แล้วอ่านกลับ ตามหลักใน `bruno/README.md`
+- [x] golangci-lint ผ่าน

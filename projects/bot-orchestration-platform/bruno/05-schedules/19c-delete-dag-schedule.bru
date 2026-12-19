@@ -1,0 +1,17 @@
+meta {
+  name: Delete schedule with branching depends_on
+  type: http
+  seq: 27
+}
+
+delete {
+  url: {{baseUrl}}/schedules/bruno-dag-schedule
+  body: none
+  auth: none
+}
+
+tests {
+  test("ตอบ 204", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}

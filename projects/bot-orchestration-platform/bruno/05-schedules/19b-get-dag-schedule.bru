@@ -1,0 +1,20 @@
+meta {
+  name: Get schedule with branching depends_on
+  type: http
+  seq: 26
+}
+
+get {
+  url: {{baseUrl}}/schedules/bruno-dag-schedule
+  body: none
+  auth: none
+}
+
+tests {
+  test("ส่ง depends_on กลับมาตรงกับที่ตั้ง", function () {
+    expect(res.getStatus()).to.equal(200);
+    const steps = res.getBody().steps;
+    expect(steps).to.have.length(5);
+    expect(steps.map((s) => s.depends_on || [])).to.deep.equal([[], [0], [0], [1], [2]]);
+  });
+}

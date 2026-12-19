@@ -25,6 +25,10 @@ func TestCreateWorkflowRun_RejectsBadRequestsBeforeTouchingTemporal(t *testing.T
 		{"max_attempts zero", `{"workflow_name":"wf","steps":[{"bot_name":"stub-bot","config":{},"max_attempts":0}]}`},
 		{"max_attempts negative", `{"workflow_name":"wf","steps":[{"bot_name":"stub-bot","config":{},"max_attempts":-1}]}`},
 		{"max_attempts not integer", `{"workflow_name":"wf","steps":[{"bot_name":"stub-bot","config":{},"max_attempts":1.5}]}`},
+		{"depends_on points forward", `{"workflow_name":"wf","steps":[{"bot_name":"stub-bot","config":{}},{"bot_name":"stub-bot","config":{},"depends_on":[2]},{"bot_name":"stub-bot","config":{}}]}`},
+		{"depends_on points at itself", `{"workflow_name":"wf","steps":[{"bot_name":"stub-bot","config":{}},{"bot_name":"stub-bot","config":{},"depends_on":[1]}]}`},
+		{"depends_on duplicate", `{"workflow_name":"wf","steps":[{"bot_name":"stub-bot","config":{}},{"bot_name":"stub-bot","config":{},"depends_on":[0,0]}]}`},
+		{"depends_on on first step", `{"workflow_name":"wf","steps":[{"bot_name":"stub-bot","config":{},"depends_on":[0]}]}`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

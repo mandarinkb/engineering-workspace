@@ -1,6 +1,6 @@
 # Spec: Step Dependency (Step รอ Step อื่น และรันขนานกันได้)
 
-> สถานะ: **draft — รอผู้ใช้ยืนยันข้อที่ระบุใน "Open Questions"** · ศัพท์ตาม [GLOSSARY.md](../../GLOSSARY.md) · ต่อยอดจาก [backend-reliability.md](backend-reliability.md) (Attempt และ Failed Step)
+> สถานะ: **accepted (2026-12-19: ผู้ใช้ตอบ "ตามที่เสนอ" ข้อ 1 ถึง 3)** · ข้อ 4 และ 5 ใน Open Questions ยังเป็นข้อสมมติที่ต้องตรวจตอนทำ ticket 02 · ศัพท์ตาม [GLOSSARY.md](../../GLOSSARY.md) · ต่อยอดจาก [backend-reliability.md](backend-reliability.md) (Attempt และ Failed Step)
 
 ## Problem Statement
 
@@ -105,12 +105,15 @@ step 0 ─┤
 - การลองรันเฉพาะ Step ที่ล้มซ้ำ (retry from failed step)
 - ข้าม Workflow (dependency ระหว่าง Schedule คนละตัว)
 
-## Open Questions (ต้องให้ผู้ใช้ยืนยันก่อนเริ่มลงมือ)
+## Open Questions
 
-1. **สถานะรวมเป็น failed เมื่อมี Step ล้มเหลวอย่างน้อยหนึ่ง** แม้สายอื่นสำเร็จ — ผู้ใช้ยืนยันว่า Step ในสายอื่นต้องรันต่อ แต่เรื่องสถานะรวมเป็นข้อเสนอของผู้ช่วย ยังไม่ได้ยืนยัน
-2. **dependency ชี้ได้เฉพาะ Step ก่อนหน้า (index น้อยกว่า)** ตามที่เสนอ ตกลงไหม หรืออยากให้ชี้ไปข้างหน้าได้ (ต้องเพิ่มการตรวจ cycle)
-3. **กฎโหมดของทั้ง Workflow** (ไม่มี `depends_on` เลย = เดิม, มีหนึ่งตัว = ชัดเจนทั้งหมด) ตกลงไหม
-4. **ผลต่อ Run ที่ค้างอยู่ตอน deploy:** ผู้ช่วยยังไม่ได้ตรวจว่า run ที่ค้างและ Schedule ที่ถูกสร้างก่อนหน้านี้ทำงานต่อได้จริง ต้องยืนยันด้วย replay test ก่อน deploy ไม่ใช่เดา
+ยืนยันแล้ว (2026-12-19 ผู้ใช้ตอบ "ตามที่เสนอ"):
+1. สถานะรวมของ Run เป็น **failed** เมื่อมี Step ล้มเหลวอย่างน้อยหนึ่ง แม้สายอื่นสำเร็จ
+2. `depends_on` ชี้ได้เฉพาะ Step ก่อนหน้า (index น้อยกว่า)
+3. กฎโหมดของทั้ง Workflow: ไม่มี `depends_on` เลย = โหมดเดิม, มีแม้ตัวเดียว = ชัดเจนทั้งหมด
+
+ยังเปิดอยู่ (ตรวจตอนทำ ticket 02):
+4. **ผลต่อ Run ที่ค้างอยู่ตอน deploy:** ยังไม่ได้ตรวจว่า run ที่ค้างและ Schedule ที่ถูกสร้างก่อนหน้านี้ทำงานต่อได้จริง ต้องยืนยันด้วย replay test ก่อน deploy ไม่ใช่เดา
 5. **ข้อสมมติที่ยังไม่ได้ตรวจในโค้ด:** ชุดทดสอบ Temporal test environment รองรับ `workflow.Go` และการรัน activity ขนานได้ตามที่ใช้ใน seam B ปัจจุบัน; query handler `steps` ตอบ Step ที่ running ได้ตามที่ spec นี้ต้องการ
 
 ## Further Notes
