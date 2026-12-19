@@ -112,6 +112,9 @@ services:
       # dashboard container รันที่ localhost:3000 ฝั่ง browser (port mapping ด้านล่าง) —
       # CORS ต้องอนุญาต origin นี้เป๊ะ
       BOP_DASHBOARD_ORIGIN: "http://localhost:3000"
+      # แจ้งเตือน Workflow Run ที่ล้มเหลวผ่าน webhook (docs/specs/run-failure-webhook.md) ว่าง = ปิด URL มักมี
+      # token จึงไม่ใส่ในไฟล์นี้: ตั้ง BOP_FAILURE_WEBHOOK_URL ใน environment หรือไฟล์ที่ส่งด้วย --env-file
+      BOP_FAILURE_WEBHOOK_URL: ${BOP_FAILURE_WEBHOOK_URL:-}
     ports:
       - "8080:8080"
 

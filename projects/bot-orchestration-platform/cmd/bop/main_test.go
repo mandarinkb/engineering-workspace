@@ -190,3 +190,47 @@ func TestReconcileInterruptedJobs(t *testing.T) {
 		})
 	}
 }
+
+func TestFailureNotifierConfig(t *testing.T) {
+	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
+
+	t.Run("ไม่ตั้ง URL = ปิดฟีเจอร์", func(t *testing.T) {
+		cfg, err := failureNotifierConfig(env(nil))
+		if err != nil || cfg.Enabled {
+			t.Fatalf("cfg=%+v err=%v, want disabled without error", cfg, err)
+		}
+	})
+	t.Run("ตั้ง URL = เปิดพร้อมค่าเริ่มต้น", func(t *testing.T) {
+		cfg, err := failureNotifierConfig(env(map[string]string{"BOP_FAILURE_WEBHOOK_URL": "https://example.com/hook", "BOP_DASHBOARD_ORIGIN": "http://dash:3000"}))
+		if err != nil || !cfg.Enabled || cfg.Interval != 30*time.Second || cfg.Cooldown != 10*time.Minute || cfg.DashboardURL != "http://dash:3000" {
+			t.Fatalf("cfg=%+v err=%v", cfg, err)
+		}
+	})
+	t.Run("ปรับ interval และ cooldown เป็นวินาที", func(t *testing.T) {
+		cfg, err := failureNotifierConfig(env(map[string]string{
+			"BOP_FAILURE_WEBHOOK_URL": "http://x/y", "BOP_FAILURE_WEBHOOK_INTERVAL_SECONDS": "5", "BOP_FAILURE_WEBHOOK_COOLDOWN_SECONDS": "0",
+		}))
+		if err != nil || cfg.Interval != 5*time.Second || cfg.Cooldown != 0 {
+			t.Fatalf("cfg=%+v err=%v", cfg, err)
+		}
+	})
+	t.Run("ค่าที่ผิดต้อง error ตั้งแต่ start และไม่เปิดเผย URL", func(t *testing.T) {
+		bad := []map[string]string{
+			{"BOP_FAILURE_WEBHOOK_URL": "ftp://secret-host/token"},
+			{"BOP_FAILURE_WEBHOOK_URL": "not a url"},
+			{"BOP_FAILURE_WEBHOOK_URL": "http://x/y", "BOP_FAILURE_WEBHOOK_INTERVAL_SECONDS": "0"},
+			{"BOP_FAILURE_WEBHOOK_URL": "http://x/y", "BOP_FAILURE_WEBHOOK_INTERVAL_SECONDS": "abc"},
+			{"BOP_FAILURE_WEBHOOK_URL": "http://x/y", "BOP_FAILURE_WEBHOOK_COOLDOWN_SECONDS": "-1"},
+		}
+		for _, m := range bad {
+			_, err := failureNotifierConfig(env(m))
+			if err == nil {
+				t.Errorf("%v: want error", m)
+				continue
+			}
+			if strings.Contains(err.Error(), "secret-host") || strings.Contains(err.Error(), "token") {
+				t.Errorf("error leaks the URL: %v", err)
+			}
+		}
+	})
+}
