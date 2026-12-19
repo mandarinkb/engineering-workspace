@@ -1,0 +1,24 @@
+meta {
+  name: Get logs of the failed branching step
+  type: http
+  seq: 29
+}
+
+get {
+  url: {{baseUrl}}/workflow-runs/{{branchingWorkflowId}}/steps/1/logs
+  body: none
+  auth: none
+}
+
+tests {
+  test("ตอบ 200 พร้อม log ของ step 1 ที่ล้มเหลวครบ 3 Attempt และไม่ปนกับสายอื่น", function () {
+    expect(res.getStatus()).to.equal(200);
+    const lines = res.getBody();
+    expect(lines).to.be.an("array").that.is.not.empty;
+    expect([...new Set(lines.map((l) => l.attempt))]).to.deep.equal([1, 2, 3]);
+    for (const l of lines) {
+      expect(l.workflow_id).to.equal(bru.getVar("branchingWorkflowId"));
+      expect(l.step_index).to.equal(1);
+    }
+  });
+}

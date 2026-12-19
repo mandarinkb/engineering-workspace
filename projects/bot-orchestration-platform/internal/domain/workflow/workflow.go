@@ -146,13 +146,7 @@ func ValidateSteps(steps []Step) error {
 // workflow และตัวสร้างผลลัพธ์ เพื่อให้ตีความตรงกันทุกที่ — รับลิสต์ที่ผ่าน ValidateSteps แล้ว
 func ResolveDependencies(steps []Step) [][]int {
 	deps := make([][]int, len(steps))
-	explicit := false
-	for _, s := range steps {
-		if len(s.DependsOn) > 0 {
-			explicit = true
-			break
-		}
-	}
+	explicit := HasExplicitDependencies(steps)
 	for i, s := range steps {
 		switch {
 		case explicit:
@@ -185,4 +179,37 @@ type StepResult struct {
 	BotName   string `json:"bot_name"`
 	Summary   string `json:"summary,omitempty"` // มีค่าก็ต่อเมื่อ step นี้สำเร็จ
 	Error     string `json:"error,omitempty"`   // มีค่าก็ต่อเมื่อ step นี้ล้มเหลว
+
+	// ฟิลด์ข้างล่างนี้มีเฉพาะผลของ Workflow ที่มี depends_on (โหมดชัดเจน ดู
+	// docs/specs/step-dependencies.md) — ผลของโหมดเดิม (สายตรง) ไม่มี และ client ต้องตีความว่า
+	// "ไม่มี status = derive จาก error" และ "ไม่มี depends_on = รอ Step ก่อนหน้า"
+	//
+	// Status คือสถานะของ Step: pending (ยังไม่ถึงคิว), running, succeeded, failed, skipped
+	Status string `json:"status,omitempty"`
+	// DependsOn คือ index ของ Step ที่ Step นี้รอ (ว่าง = root)
+	DependsOn []int `json:"depends_on,omitempty"`
+	// SkippedBecause คือ index ของ Step ที่ล้มเหลวจริงอันเป็นต้นเหตุ (มีเฉพาะ status skipped) ชี้ไปที่
+	// Step ที่ failed เสมอ ไม่ใช่ Step ที่ถูกข้ามด้วยกัน
+	SkippedBecause *int `json:"skipped_because,omitempty"`
+}
+
+// ค่าที่เป็นไปได้ของ StepResult.Status
+const (
+	StatusPending   = "pending"
+	StatusRunning   = "running"
+	StatusSucceeded = "succeeded"
+	StatusFailed    = "failed"
+	StatusSkipped   = "skipped"
+)
+
+// HasExplicitDependencies บอกว่า Workflow นี้อยู่ในโหมดชัดเจนหรือไม่ (มีอย่างน้อยหนึ่ง Step ระบุ
+// depends_on) — Execute ใช้เลือกตัวรัน: โหมดเดิมใช้ตัวรันสายตรงเดิมทุกประการ จึง replay history
+// ของ Run ที่เริ่มก่อนมีฟีเจอร์นี้ได้โดยไม่ต้องมี marker ใน history (Run เก่าไม่มี depends_on ใน input)
+func HasExplicitDependencies(steps []Step) bool {
+	for _, s := range steps {
+		if len(s.DependsOn) > 0 {
+			return true
+		}
+	}
+	return false
 }

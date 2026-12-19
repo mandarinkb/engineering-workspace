@@ -145,3 +145,28 @@ func TestResolveDependencies(t *testing.T) {
 		}
 	})
 }
+
+func TestStepResult_JSONShape(t *testing.T) {
+	cause := 1
+	out, err := json.Marshal(workflow.StepResult{
+		StepIndex: 3, BotName: "b", Status: workflow.StatusSkipped, DependsOn: []int{1}, SkippedBecause: &cause,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"status":"skipped"`, `"depends_on":[1]`, `"skipped_because":1`} {
+		if !strings.Contains(string(out), want) {
+			t.Errorf("missing %s in %s", want, out)
+		}
+	}
+}
+
+func TestStepResult_OldResultsWithoutStatusStillDecode(t *testing.T) {
+	var r workflow.StepResult
+	if err := json.Unmarshal([]byte(`{"step_index":0,"bot_name":"b","summary":"ok"}`), &r); err != nil {
+		t.Fatal(err)
+	}
+	if r.Status != "" || r.DependsOn != nil || r.SkippedBecause != nil {
+		t.Errorf("old result should decode with empty new fields, got %+v", r)
+	}
+}

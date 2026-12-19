@@ -104,6 +104,18 @@ func stepRetryPolicy(step wfdomain.Step) *sdktemporal.RetryPolicy {
 // เดิมและพัง (Temporal SDK มี workflow.Now()/workflow.SideEffect ให้ใช้แทนถ้าจำเป็นจริงๆ
 // แต่ workflow นี้ยังไม่ต้องใช้เพราะ I/O ทั้งหมดถูกย้ายไปทำใน Activity ที่ activity.go แทน)
 func Execute(ctx workflow.Context, wf wfdomain.Workflow) ([]wfdomain.StepResult, error) {
+	// เลือกตัวรันจาก input: Workflow ที่ไม่มี depends_on เลย (รวม Run ทุกตัวที่เริ่มก่อนมีฟีเจอร์
+	// นี้ ซึ่ง input ใน history ไม่มี field นี้) ใช้ตัวรันสายตรงเดิมที่ไม่ถูกแตะต้อง จึง replay ได้เหมือนเดิม
+	// มี depends_on = ตัวรันแบบ DAG (executeDAG ใน workflow_dag.go) ดู docs/specs/step-dependencies.md
+	if wfdomain.HasExplicitDependencies(wf.Steps) {
+		return executeDAG(ctx, wf)
+	}
+	return executeSequential(ctx, wf)
+}
+
+// executeSequential คือตัวรันเดิม — ห้ามแก้พฤติกรรม (ลำดับ command ที่สั่ง Temporal) เพราะ history
+// ของ Run ที่ค้างอยู่ replay ผ่านฟังก์ชันนี้ มี test ป้องกันที่ replay_test.go
+func executeSequential(ctx workflow.Context, wf wfdomain.Workflow) ([]wfdomain.StepResult, error) {
 	var results []wfdomain.StepResult
 
 	// SetQueryHandler เปิดให้ฝั่งนอก (Engine.GetRun ใน engine.go ผ่าน client.QueryWorkflow) เรียก
