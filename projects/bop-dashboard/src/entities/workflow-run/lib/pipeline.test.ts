@@ -5,7 +5,7 @@ import { buildDagNodes, buildPipelineNodes, isDagRun } from "./pipeline";
 
 const STEPS: StepResult[] = [
   { step_index: 0, bot_name: "http-status-checker", summary: "200 OK" },
-  { step_index: 1, bot_name: "external-job", error: "exit code 1" },
+  { step_index: 1, bot_name: "remote-report", error: "exit code 1" },
 ];
 
 describe("buildPipelineNodes", () => {

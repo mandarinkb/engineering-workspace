@@ -1,0 +1,22 @@
+meta {
+  name: Run a job without its required config
+  type: http
+  seq: 23
+}
+
+post {
+  url: {{baseUrl}}/job-definitions/bruno-runjob/runs?force=true
+  body: json
+  auth: none
+}
+
+body:json {
+  {"config": {}}
+}
+
+tests {
+  test("ตอบ 400 และระบุชื่อช่องที่ขาด (ตรวจก่อนสร้าง Run)", function () {
+    expect(res.getStatus()).to.equal(400);
+    expect(res.getBody()).to.include("report_id");
+  });
+}

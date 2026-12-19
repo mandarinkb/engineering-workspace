@@ -88,7 +88,11 @@ func toScheduleDetail(d *schedule.Detail) *scheduleDetail {
 // writeScheduleError แปลงประเภท error จาก usecase เป็น HTTP status code — input ผิด (400),
 // ไม่เจอ schedule (404), สร้างซ้ำ (409), อื่นๆ ทั้งหมด (500) เพื่อให้ client (dashboard)
 // แยกแยะได้ว่าควรแสดง "ข้อมูลไม่ถูกต้อง", "ไม่พบ" หรือ "เกิดข้อผิดพลาด" ให้ user เห็น
-func writeScheduleError(w http.ResponseWriter, err error) {
+func writeScheduleError(w http.ResponseWriter, err error) { writeAppError(w, err) }
+
+// writeAppError แปลง error ของ usecase เป็น HTTP status ตามชนิดใน apperr: Invalid=400, NotFound=404,
+// Conflict=409 ที่เหลือ 500 — ใช้ร่วมกันทุก handler ที่ใช้ชุด error นี้
+func writeAppError(w http.ResponseWriter, err error) {
 	status := http.StatusInternalServerError
 	switch {
 	case errors.Is(err, apperr.ErrInvalid):

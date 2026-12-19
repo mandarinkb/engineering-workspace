@@ -32,8 +32,8 @@ import (
 	apihttp "bop/internal/adapter/http" // ตั้งชื่อ alias เพราะ package นี้ก็ชื่อ "http" เหมือน net/http
 	"bop/internal/adapter/worker"
 	"bop/internal/domain/job"
+	"bop/internal/domain/jobdef"
 	"bop/internal/domain/logger"
-	"bop/internal/external/bots/externaljob"
 	"bop/internal/external/bots/httpstatus"
 	"bop/internal/external/temporal"
 	"bop/internal/external/webhook"
@@ -43,6 +43,7 @@ import (
 	authuc "bop/internal/usecase/auth"
 	"bop/internal/usecase/failurenotify"
 	jobuc "bop/internal/usecase/job"
+	"bop/internal/usecase/jobregistry"
 	"bop/internal/usecase/logretention"
 	scheduleuc "bop/internal/usecase/schedule"
 	workflowrunuc "bop/internal/usecase/workflowrun"
@@ -87,7 +88,6 @@ func run() error {
 	// ขั้นตอนที่ 3: register bot ทุกชนิดที่ระบบรู้จักไว้ที่นี่ที่เดียว — การเพิ่ม bot
 	// ชนิดใหม่ในอนาคตแค่เพิ่มบรรทัด pool.Register(...) ตรงนี้ ไม่ต้องแก้โค้ดที่อื่นเลย
 	pool.Register(httpstatus.New())
-	pool.Register(externaljob.New())
 
 	// ขั้นตอนที่ 4: ต่อ Temporal client — ใช้แค่ "อ่าน" สถานะ workflow run ผ่าน
 	// GET /workflow-runs (ดู internal/adapter/http/list_workflow_runs.go) เท่านั้น ไม่ได้ใช้สั่งรัน
@@ -128,8 +128,12 @@ func run() error {
 	// KUBERNETES-DEPLOYMENT-TODO.md หัวข้อ 3.4) credential admin เป็นตัวเดียวที่ระบบรู้จัก
 	// ตอนนี้เพราะยังไม่มี user database (BOP เป็น single-operator tool)
 	jobs := jobuc.NewService(repo, pool, appLogger)
-	runs := workflowrunuc.NewService(temporal.NewEngine(temporalClient), appLogger)
-	schedules := scheduleuc.NewService(temporal.NewScheduler(temporalClient))
+	// ทะเบียน Job (docs/specs/job-registry.md): แปลง Step ที่ชื่อ Job อยู่ในทะเบียนเป็นคิวของมันตอนสร้าง Run/Schedule
+	// และเสิร์ฟ /job-definitions เก็บใน PostgreSQL เมื่อมีฐานข้อมูล ไม่งั้นในหน่วยความจำ
+	registry := jobregistry.NewService(newJobDefinitionRepository(db), builtinBotNames(jobs),
+		jobregistry.WithWorkerProbe(temporal.NewQueueProbe(temporalClient)))
+	runs := workflowrunuc.NewService(temporal.NewEngine(temporalClient), appLogger, workflowrunuc.WithStepResolver(registry))
+	schedules := scheduleuc.NewService(temporal.NewScheduler(temporalClient), scheduleuc.WithStepResolver(registry))
 	auth := authuc.NewService(
 		[]byte(getenv("BOP_JWT_SECRET", "bop-dev-secret-change-me-before-deploying")),
 		getenv("BOP_ADMIN_USERNAME", "admin"),
@@ -154,6 +158,16 @@ func run() error {
 	// db เป็น nil ในโหมด memory — ห้ามส่ง nil pointer เข้า WithDatabase (interface จะไม่เท่ากับ nil)
 	// /readyz จะได้ไม่ ping database ที่ไม่มี
 	var serverOpts []apihttp.ServerOption
+	serverOpts = append(serverOpts, apihttp.WithJobRegistry(registry))
+	// BOP_REGISTRATION_TOKEN: ให้ container ลงทะเบียน Job ตัวเองด้วย Bearer token (เฉพาะ PUT /job-definitions/{name})
+	// ไม่ตั้ง = ปิดช่องทางนี้ token ถือเป็นความลับ ตั้งผ่านไฟล์นอก repo เท่านั้น
+	registrationToken, err := registrationTokenFromEnv(os.Getenv)
+	if err != nil {
+		return err
+	}
+	if registrationToken != "" {
+		serverOpts = append(serverOpts, apihttp.WithRegistrationToken(registrationToken))
+	}
 	if db != nil {
 		serverOpts = append(serverOpts, apihttp.WithDatabase(db))
 	}
@@ -242,6 +256,39 @@ func newLogger(db *pgxpool.Pool) apiLogger {
 		return memlogger.New()
 	}
 	return postgres.NewLogger(db)
+}
+
+// minRegistrationTokenLength คือความยาวต่ำสุดของ BOP_REGISTRATION_TOKEN token สั้นเดาง่ายและให้สิทธิ์แก้ทะเบียน Job
+const minRegistrationTokenLength = 16
+
+// registrationTokenFromEnv อ่าน BOP_REGISTRATION_TOKEN (ว่าง = ปิดช่องทางลงทะเบียนด้วย token) ตั้งแล้วสั้นเกินไป
+// ให้พังตั้งแต่ start แทนที่จะเปิดช่องที่เดาง่าย ข้อความ error ไม่ใส่ค่า token
+func registrationTokenFromEnv(get func(string) string) (string, error) {
+	token := get("BOP_REGISTRATION_TOKEN")
+	if token != "" && len(token) < minRegistrationTokenLength {
+		return "", fmt.Errorf("BOP_REGISTRATION_TOKEN must be at least %d characters", minRegistrationTokenLength)
+	}
+	return token, nil
+}
+
+// newJobDefinitionRepository เลือก implementation ของทะเบียน Job ตาม pool ที่ openDatabase คืนมา
+func newJobDefinitionRepository(db *pgxpool.Pool) jobdef.Repository {
+	if db == nil {
+		return memory.NewJobDefinitionRepository()
+	}
+	return postgres.NewJobDefinitionRepository(db)
+}
+
+// builtinBotNames คืนฟังก์ชันที่ให้ชื่อ Bot ที่ฝังอยู่ใน BOP ตอนนี้
+func builtinBotNames(jobs *jobuc.Service) func() []string {
+	return func() []string {
+		bots := jobs.ListBots()
+		names := make([]string, 0, len(bots))
+		for _, b := range bots {
+			names = append(names, b.Name())
+		}
+		return names
+	}
 }
 
 // failureNotifierSettings คือค่าตั้งของงานแจ้งเตือน Run ที่ล้มเหลว (ดู docs/specs/run-failure-webhook.md)

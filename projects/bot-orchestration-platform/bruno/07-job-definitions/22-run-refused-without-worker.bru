@@ -1,0 +1,29 @@
+meta {
+  name: Run a job whose queue has no worker
+  type: http
+  seq: 22
+}
+
+post {
+  url: {{baseUrl}}/job-definitions/bruno-runjob/runs
+  body: json
+  auth: none
+}
+
+body:json {
+  {"config": {"report_id": "r1"}}
+}
+
+script:pre-request {
+  // ข้ามถ้ารู้ไม่ได้ว่า worker เป็น 0 (ดูข้อ 21) กันสร้าง Run ที่ค้าง
+  if (!bru.getVar("queueProbeWorks")) {
+    bru.runner.skipRequest();
+  }
+}
+
+tests {
+  test("ตอบ 409 และระบุชื่อคิว เมื่อรู้ว่าไม่มี worker ดึงคิวอยู่", function () {
+    expect(res.getStatus()).to.equal(409);
+    expect(res.getBody()).to.include("bruno-no-worker-queue");
+  });
+}

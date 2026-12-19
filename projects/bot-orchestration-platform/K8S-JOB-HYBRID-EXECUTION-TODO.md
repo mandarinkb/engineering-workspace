@@ -1,5 +1,7 @@
 # TODO: K8s Job Hybrid Execution (Temporal Activity สั่งสร้าง Kubernetes Job ต่อ step)
 
+> **หมายเหตุ:** ทางเลือก `externaljob` (local exec) ที่กล่าวถึงในเอกสารนี้ถูกเลิกใช้แล้ว ([ADR 0005](docs/adr/0005-remove-external-job-bot.md)) เนื้อหาส่วนนั้นเก็บไว้เป็นประวัติการเปรียบเทียบ
+
 > **สถานะ**: **โค้ดหลักทำเสร็จแล้ว** (`Step.K8sJob`/`K8sJobSpec` ใน `internal/workflow/workflow.go`, dispatch logic ใน `Execute()`, `K8sJobActivities.RunKubernetesJob` ใน `internal/workflow/k8sjob.go`, register แบบ best-effort ใน `cmd/bop-worker/main.go`, unit test ด้วย `k8s.io/client-go/kubernetes/fake` ที่ `internal/workflow/k8sjob_test.go`) — Open Questions ทั้ง 6 ข้อ**ยังไม่ได้ถามเจ้าของ repo จริง** ตอน implement รอบนี้ (ทำต่อจากคำสั่ง "implement ต่อได้เลย" โดยใช้ค่า default/แนวทางเดียวกับ `externaljob`/`remote-job-worker` แทนการถามใหม่ทุกข้อ — ดูหมายเหตุกำกับแต่ละข้อด้านล่างว่าข้อไหน "ตัดสินใจแทนแล้ว" กับข้อไหนยังต้องถามจริงก่อนใช้งาน production) **ยังไม่เคยทดสอบกับ K8s cluster จริงเลย** — รอ **Phase 2.1 (containerize BOP เข้า K8s)** เสร็จก่อน (ไม่มี cluster ให้ทดสอบตอนนี้)
 
 ## บริบท

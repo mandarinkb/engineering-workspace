@@ -12,13 +12,13 @@
 
 - `bot.Bot` interface (`Name`/`ConfigSchema`/`Run`) — pluggable, เพิ่ม bot ชนิดใหม่ไม่ต้องแก้ core เลย
 - `worker.Pool` — semaphore-bounded concurrency, per-job timeout, cancellation ผ่าน context
-- Bot ที่ implement แล้ว 2 ตัว: `http-status-checker` (ตัวอย่างง่ายที่สุด, zero dependency), `external-job` (shell out เรียก binary ภายนอกผ่าน `os/exec`)
+- Bot ที่ implement แล้ว: `http-status-checker` (ตัวอย่างง่ายที่สุด, zero dependency) — `external-job` ถูกเลิกใช้แล้ว ([ADR 0005](docs/adr/0005-remove-external-job-bot.md))
 
 ### 2. สามทางเลือกในการรัน job ที่ไม่ใช่ Go/ไม่อยู่ใน process เดียวกับ BOP
 
 | ทางเลือก | เอกสาร | สถานะ |
 |---|---|---|
-| Local exec (`internal/external/bots/externaljob`) | [EXTERNAL-JOB-BOT-TODO.md](EXTERNAL-JOB-BOT-TODO.md) | โค้ด+test เสร็จ, binary path ยัง placeholder |
+| ~~Local exec (`externaljob`)~~ เลิกใช้แล้ว | [EXTERNAL-JOB-BOT-TODO.md](EXTERNAL-JOB-BOT-TODO.md) | ถูกลบ ดู ADR 0005 |
 | Remote Temporal task queue (`projects/remote-job-worker/`) | [REMOTE-JOB-WORKER-TODO.md](REMOTE-JOB-WORKER-TODO.md) | โค้ด+reference worker+test เสร็จ, ยังไม่ทดสอบกับ Temporal server จริง |
 | K8s Job hybrid (`internal/external/k8s/k8sjob.go`) | [K8S-JOB-HYBRID-EXECUTION-TODO.md](K8S-JOB-HYBRID-EXECUTION-TODO.md) | โค้ด+test (fake clientset) เสร็จ, รอ K8s cluster จริง + RBAC manifest |
 

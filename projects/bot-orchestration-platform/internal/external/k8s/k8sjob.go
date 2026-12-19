@@ -32,8 +32,8 @@ import (
 
 // defaultPollInterval คือความถี่ที่ awaitJobCompletion เช็คสถานะ Job + ส่ง heartbeat —
 // ตั้งเป็นค่าเริ่มต้นตอน NewJobActivities แต่ test เปลี่ยนได้ตรงๆ ผ่าน field ที่ไม่
-// export (white-box, เหมือน binaryPath ของ internal/external/bots/externaljob และ
-// total/heartbeatEvery ของ projects/remote-job-worker) เพื่อไม่ต้องรอจริงหลายวินาทีทุกครั้ง
+// export (white-box, เหมือน total/heartbeatEvery ของ
+// projects/remote-job-worker) เพื่อไม่ต้องรอจริงหลายวินาทีทุกครั้ง
 // ที่รัน test
 const defaultPollInterval = 2 * time.Second
 
@@ -71,7 +71,7 @@ func NewJobActivities(clientset kubernetes.Interface, defaultNamespace string, l
 // ชื่อ K8sJobActivityName ("RunKubernetesJob") — ขั้นตอนการทำงาน:
 //  1. validate ว่ามี Image (required — ไม่มี image ทั่วไปที่ใช้ default แทนได้) ถ้าไม่มี
 //     ถือเป็น config ผิดฝั่ง BOP เอง คืน bot.ConfigError-style non-retryable error (เหมือน
-//     pattern ของ internal/external/temporal/activity.go/externaljob ทุกประการ — ผิด config ยังไง retry ก็ผลเดิม)
+//     pattern ของ internal/external/temporal/activity.go ทุกประการ — ผิด config ยังไง retry ก็ผลเดิม)
 //  2. สร้าง batchv1.Job ด้วย BackoffLimit=0 เสมอ (**ห้ามเปลี่ยน** — เหตุผลอยู่ที่คอมเมนต์
 //     ของ field นี้ด้านล่าง) แล้ว Create เข้า cluster
 //  3. รอจนกว่า Job จะจบ (awaitJobCompletion) พร้อมส่ง heartbeat เป็นระยะระหว่างรอ
@@ -79,12 +79,10 @@ func NewJobActivities(clientset kubernetes.Interface, defaultNamespace string, l
 //     TTL controller ลบ Job ทิ้งก่อน — ไม่งั้น log หายถาวร)
 //  5. แปลผล: Job.Status.Succeeded>0 = สำเร็จ, Failed>0 = ล้มเหลว (error ธรรมดา/retryable
 //     — K8s ไม่มีแนวคิด "config error" ของตัวเอง แยกแยะไม่ได้จากภายนอกว่า container fail
-//     เพราะ config ผิดหรือปัญหาชั่วคราว จึงใช้ error ธรรมดาเป็น default เหมือนที่ตัดสินใจ
-//     ไว้กับ externaljob ตอน exit code ไม่ใช่ 0)
+//     เพราะ config ผิดหรือปัญหาชั่วคราว จึงใช้ error ธรรมดาเป็น default)
 //
 // ถ้า ctx ถูกยกเลิก/timeout ระหว่างรออยู่ (ขั้นตอน 3) จะลบ Job ทิ้งทันที (deleteJob) ก่อน
-// return — หลักการเดียวกับที่ externaljob ต้อง kill ทั้ง process group ตอน cancel ไม่ใช่
-// ปล่อย orphan ทิ้งไว้ (ที่นี่ "orphan" คือ Job/Pod ที่ยังรันต่อใน cluster ทั้งที่ Temporal
+// return — ไม่ปล่อย orphan ทิ้งไว้ตอน cancel (ที่นี่ "orphan" คือ Job/Pod ที่ยังรันต่อใน cluster ทั้งที่ Temporal
 // ถือว่า activity นี้จบไปแล้ว)
 //
 // stepIndex คือลำดับ Step ที่ Execute ส่งมา ใช้ผูก log กับ workflow ID + ลำดับ Step + Attempt

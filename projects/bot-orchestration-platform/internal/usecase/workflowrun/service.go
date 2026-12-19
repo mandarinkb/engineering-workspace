@@ -12,16 +12,33 @@ import (
 	"bop/internal/pkg/idgen"
 )
 
+// StepResolver แปลง Step ที่อ้างถึง Job ในทะเบียนให้พร้อมรัน (เติม task_queue และค่าเริ่มต้น ตรวจ config
+// ปฏิเสธชื่อที่ไม่รู้จัก) — ประกาศฝั่งผู้ใช้ ตัวจริงคือ jobregistry.Service
+type StepResolver interface {
+	ResolveSteps(ctx context.Context, steps []workflow.Step) ([]workflow.Step, error)
+}
+
+// Option ปรับค่าของ Service
+type Option func(*Service)
+
+// WithStepResolver เปิดการแปลง Step ตามทะเบียน Job ก่อนสั่งรัน (ไม่ส่ง = ไม่ตรวจกับทะเบียน)
+func WithStepResolver(r StepResolver) Option { return func(s *Service) { s.resolver = r } }
+
 // Service รวม use case ทั้งหมดของ workflow run
 type Service struct {
 	engine   workflow.Engine
 	stepLogs logger.StepLogger
+	resolver StepResolver // nil = ไม่ตรวจกับทะเบียน Job
 }
 
 // NewService ผูก use case เข้ากับ engine และที่เก็บ log ของ Step (ประกอบใน cmd/bop/main.go —
 // ต้องเป็น storage เดียวกับที่ bop-worker เขียน ไม่งั้นจะอ่าน log ของ Step ไม่เจอ)
-func NewService(engine workflow.Engine, stepLogs logger.StepLogger) *Service {
-	return &Service{engine: engine, stepLogs: stepLogs}
+func NewService(engine workflow.Engine, stepLogs logger.StepLogger, opts ...Option) *Service {
+	s := &Service{engine: engine, stepLogs: stepLogs}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 // StartResult คือผลของการสั่งรัน — มีแค่ ID ที่พอเอาไป poll สถานะต่อผ่าน Get
@@ -47,6 +64,13 @@ func (s *Service) Start(ctx context.Context, workflowName string, steps []workfl
 	}
 	if err := workflow.ValidateSteps(steps); err != nil {
 		return nil, apperr.WrapInvalid(err)
+	}
+	if s.resolver != nil {
+		resolved, err := s.resolver.ResolveSteps(ctx, steps)
+		if err != nil {
+			return nil, err
+		}
+		steps = resolved
 	}
 
 	workflowID := fmt.Sprintf("%s-%s", workflowName, idgen.New())

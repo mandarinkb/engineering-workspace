@@ -1,5 +1,5 @@
 import type { Bot, ConfigField } from "@/entities/bot";
-import { hasExplicitDependencies, type DispatchMode, type ScheduleStep } from "@/entities/schedule";
+import type { DispatchMode, ScheduleStep } from "@/entities/schedule";
 
 // dispatchModeOf derive DispatchMode จาก field ที่มีอยู่จริงใน step (ดู workflow.Step
 // ฝั่ง Go: TaskQueue/K8sJob เป็น optional field ที่ mutually exclusive กันโดยธรรมชาติ —

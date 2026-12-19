@@ -13,8 +13,8 @@ export type OverlapPolicy = "skip" | "buffer_one" | "buffer_all" | "cancel_other
 // task_queue/k8s_job คือ field ที่เพิ่มมาทีหลัง (mirror จาก workflow.Step.TaskQueue /
 // workflow.Step.K8sJob) — ทั้งคู่ optional และ mutually exclusive กันโดยธรรมชาติ (ตั้งได้
 // แค่อย่างใดอย่างหนึ่ง หรือไม่ตั้งเลยก็ได้ = รันผ่าน local bot.Bot ตามปกติ) ดู
-// EXTERNAL-JOB-BOT-TODO.md/REMOTE-JOB-WORKER-TODO.md/K8S-JOB-HYBRID-EXECUTION-TODO.md
-// ฝั่ง backend สำหรับความหมายเต็มๆ ของแต่ละทางเลือก
+// REMOTE-JOB-WORKER-TODO.md/K8S-JOB-HYBRID-EXECUTION-TODO.md ฝั่ง backend
+// สำหรับความหมายเต็มๆ ของแต่ละทางเลือก
 export interface ScheduleStep {
   bot_name: string;
   config: Record<string, string>;

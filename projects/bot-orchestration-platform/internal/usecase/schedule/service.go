@@ -15,14 +15,40 @@ import (
 	"bop/internal/domain/workflow"
 )
 
+// StepResolver แปลง Step ที่อ้างถึง Job ในทะเบียนให้พร้อมรัน (เติม task_queue และค่าเริ่มต้น ตรวจ config
+// ปฏิเสธชื่อที่ไม่รู้จัก) — ประกาศฝั่งผู้ใช้ ตัวจริงคือ jobregistry.Service ค่าที่แปลงแล้วถูกเก็บลงใน Schedule
+// (ถ่ายภาพ) แก้ทะเบียนทีหลังไม่เปลี่ยน Schedule เดิมจนกว่าจะบันทึกใหม่
+type StepResolver interface {
+	ResolveSteps(ctx context.Context, steps []workflow.Step) ([]workflow.Step, error)
+}
+
+// Option ปรับค่าของ Service
+type Option func(*Service)
+
+// WithStepResolver เปิดการแปลง Step ตามทะเบียน Job ตอนสร้าง/แก้ Schedule (ไม่ส่ง = ไม่ตรวจกับทะเบียน)
+func WithStepResolver(r StepResolver) Option { return func(s *Service) { s.resolver = r } }
+
 // Service รวม use case ทั้งหมดของ schedule
 type Service struct {
 	scheduler schedule.Scheduler
+	resolver  StepResolver // nil = ไม่ตรวจกับทะเบียน Job
 }
 
 // NewService ผูก use case เข้ากับ port ที่ส่งเข้ามา (ประกอบใน cmd/bop/main.go)
-func NewService(scheduler schedule.Scheduler) *Service {
-	return &Service{scheduler: scheduler}
+func NewService(scheduler schedule.Scheduler, opts ...Option) *Service {
+	s := &Service{scheduler: scheduler}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
+}
+
+// resolve แปลง Step ตามทะเบียน (ถ้าเปิดไว้) ก่อนส่งให้ scheduler
+func (s *Service) resolve(ctx context.Context, steps []workflow.Step) ([]workflow.Step, error) {
+	if s.resolver == nil {
+		return steps, nil
+	}
+	return s.resolver.ResolveSteps(ctx, steps)
 }
 
 // Input คือข้อมูลที่ต้องใช้ตอนสร้างหรือแทนที่ schedule ทั้งก้อน
@@ -76,7 +102,11 @@ func (s *Service) Create(ctx context.Context, id string, in Input) (*schedule.De
 		return nil, err
 	}
 
-	wf := workflow.Workflow{Name: in.WorkflowName, Steps: in.Steps}
+	steps, err := s.resolve(ctx, in.Steps)
+	if err != nil {
+		return nil, err
+	}
+	wf := workflow.Workflow{Name: in.WorkflowName, Steps: steps}
 	if err := s.scheduler.Create(ctx, id, in.Spec, policy, wf); err != nil {
 		if errors.Is(err, apperr.ErrConflict) {
 			return nil, err
@@ -108,7 +138,11 @@ func (s *Service) Update(ctx context.Context, id string, in Input) (*schedule.De
 		return nil, err
 	}
 
-	wf := workflow.Workflow{Name: in.WorkflowName, Steps: in.Steps}
+	steps, err := s.resolve(ctx, in.Steps)
+	if err != nil {
+		return nil, err
+	}
+	wf := workflow.Workflow{Name: in.WorkflowName, Steps: steps}
 	if err := s.scheduler.Update(ctx, id, in.Spec, policy, wf); err != nil {
 		return nil, err
 	}

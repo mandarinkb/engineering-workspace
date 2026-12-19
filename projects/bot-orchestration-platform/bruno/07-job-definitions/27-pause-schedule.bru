@@ -1,0 +1,21 @@
+meta {
+  name: Pause the schedule right away
+  type: http
+  seq: 27
+}
+
+post {
+  url: {{baseUrl}}/schedules/bruno-runjob-schedule/pause
+  body: json
+  auth: none
+}
+
+body:json {
+  {}
+}
+
+tests {
+  test("ตอบ 204 (ไม่ให้ Schedule ส่งงานเข้าคิวที่ไม่มี worker)", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}

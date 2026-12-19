@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import type { Bot } from "@/entities/bot";
+import { useJobDefinitions, workerStatus } from "@/entities/job-definition";
 import { hasExplicitDependencies, type DispatchMode, type ScheduleStep } from "@/entities/schedule";
 
 import {
@@ -15,6 +16,7 @@ import {
   removeStepAt,
   toggleDependency,
 } from "../lib/steps";
+import { mergeBotsAndJobs } from "../lib/job-options";
 
 const DISPATCH_MODE_LABELS: Record<DispatchMode, string> = {
   local: "Local Bot",
@@ -32,6 +34,10 @@ interface StepsEditorProps {
 // จาก ScheduleForm เพื่อให้ RunWorkflowForm ใช้ซ้ำได้ — เป็น controlled component: state ของ
 // steps อยู่ที่ฟอร์มที่เรียกใช้ ไฟล์นี้แค่ render และส่ง steps ชุดใหม่กลับผ่าน onChange
 export function StepsEditor({ steps, onChange, bots }: StepsEditorProps) {
+  // Bot ที่ฝังอยู่ + Job ในทะเบียน (docs/specs/job-registry.md) เลือกได้จาก dropdown เดียว แยกเป็นสองกลุ่ม
+  const { data: jobDefs } = useJobDefinitions();
+  const merged = mergeBotsAndJobs(bots, jobDefs);
+
   function update(index: number, fn: (step: ScheduleStep) => ScheduleStep) {
     onChange(steps.map((s, i) => (i === index ? fn(s) : s)));
   }
@@ -127,12 +133,23 @@ export function StepsEditor({ steps, onChange, bots }: StepsEditorProps) {
             aria-label={`bot ของ step ${index + 1}`}
             className="field px-3 py-2"
           >
-            <option value="">-- เลือก bot --</option>
-            {bots?.map((b) => (
-              <option key={b.name} value={b.name}>
-                {b.name}
-              </option>
-            ))}
+            <option value="">-- เลือก bot หรือ Job --</option>
+            <optgroup label="Bot ในระบบ">
+              {merged.builtIn.map((b) => (
+                <option key={b.name} value={b.name}>
+                  {b.name}
+                </option>
+              ))}
+            </optgroup>
+            {merged.registry.length > 0 && (
+              <optgroup label="Job ในทะเบียน (container ภายนอก)">
+                {merged.registry.map((b) => (
+                  <option key={b.name} value={b.name}>
+                    {b.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </select>
           {explicit && (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
@@ -158,7 +175,7 @@ export function StepsEditor({ steps, onChange, bots }: StepsEditorProps) {
             </div>
           )}
 
-          {configSchemaFor(bots, step.bot_name).map((field) => (
+          {configSchemaFor(merged.all, step.bot_name).map((field) => (
             <div key={field.key}>
               <label className="block text-sm">
                 {field.label}
@@ -192,11 +209,14 @@ export function StepsEditor({ steps, onChange, bots }: StepsEditorProps) {
           </div>
 
           {/* Dispatch mode: local bot (default) / remote Temporal task queue /
-              Kubernetes Job hybrid — ดู EXTERNAL-JOB-BOT-TODO.md,
-              REMOTE-JOB-WORKER-TODO.md, K8S-JOB-HYBRID-EXECUTION-TODO.md ฝั่ง backend
+              Kubernetes Job hybrid — ดู REMOTE-JOB-WORKER-TODO.md,
+              K8S-JOB-HYBRID-EXECUTION-TODO.md ฝั่ง backend
               สำหรับความหมายเต็มๆ ของแต่ละทางเลือก bot_name ด้านบนยังจำเป็นต้องเลือก
               เสมอไม่ว่าโหมดไหน (ใช้เป็นแค่ label ใน StepResult ถ้าไม่ใช่ local — ไม่ได้
               ใช้ lookup อะไรฝั่ง backend เลยตอนนั้น) */}
+          {merged.isRegistryJob(step.bot_name) ? (
+            <RegistryJobNote queue={merged.definition(step.bot_name)?.task_queue ?? ""} offline={workerStatus(merged.definition(step.bot_name)!) === "offline"} />
+          ) : (
           <div className="rounded-lg border border-gray-100 bg-gray-50 p-3 dark:bg-gray-900">
             <p className="mb-2 text-xs font-medium text-gray-500">รันที่ไหน</p>
             <div className="mb-3 flex flex-wrap gap-4 text-sm">
@@ -269,6 +289,7 @@ export function StepsEditor({ steps, onChange, bots }: StepsEditorProps) {
               </div>
             )}
           </div>
+          )}
         </div>
       ))}
       <button
@@ -279,5 +300,21 @@ export function StepsEditor({ steps, onChange, bots }: StepsEditorProps) {
         + เพิ่ม step
       </button>
     </fieldset>
+  );
+}
+
+// RegistryJobNote แทนตัวเลือก "รันที่ไหน" เมื่อ Step เป็น Job ในทะเบียน: คิวมาจากทะเบียน (backend เติมให้ตอนบันทึก) ไม่ให้เลือกเอง
+function RegistryJobNote({ queue, offline }: { queue: string; offline: boolean }) {
+  return (
+    <div className="rounded-lg border border-gray-100 bg-gray-50 p-3 text-sm dark:bg-gray-900">
+      <p className="text-gray-600 dark:text-gray-400">
+        รันที่ container ของ Job ผ่านคิว <span className="font-mono">{queue}</span> (กำหนดโดยทะเบียน Job)
+      </p>
+      {offline && (
+        <p className="mt-1 text-amber-700 dark:text-amber-400">
+          ตอนนี้ไม่มี worker ดึงคิวนี้อยู่ Schedule ยังบันทึกได้ แต่รอบที่รันจะรอจนกว่า container ของ Job จะเริ่ม
+        </p>
+      )}
+    </div>
   );
 }

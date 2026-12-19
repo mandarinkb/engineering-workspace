@@ -1,0 +1,21 @@
+meta {
+  name: Run a job that does not exist
+  type: http
+  seq: 24
+}
+
+post {
+  url: {{baseUrl}}/job-definitions/bruno-no-such-job/runs
+  body: json
+  auth: none
+}
+
+body:json {
+  {}
+}
+
+tests {
+  test("ตอบ 404", function () {
+    expect(res.getStatus()).to.equal(404);
+  });
+}

@@ -1,0 +1,25 @@
+meta {
+  name: Update job definition (full replace)
+  type: http
+  seq: 2
+}
+
+put {
+  url: {{baseUrl}}/job-definitions/bruno-jobdef
+  body: json
+  auth: none
+}
+
+body:json {
+  {"description": "แก้แล้ว", "task_queue": "bruno-queue-2"}
+}
+
+tests {
+  test("ตอบ 200 และแทนที่ทั้งก้อน: schema ว่างเป็น [] ค่าเริ่มต้นหายไป", function () {
+    expect(res.getStatus()).to.equal(200);
+    const d = res.getBody();
+    expect(d.task_queue).to.equal("bruno-queue-2");
+    expect(d.config_schema).to.deep.equal([]);
+    expect(d.default_timeout_seconds).to.equal(undefined);
+  });
+}

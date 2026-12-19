@@ -1,0 +1,21 @@
+meta {
+  name: Change the job queue in the registry
+  type: http
+  seq: 28
+}
+
+put {
+  url: {{baseUrl}}/job-definitions/bruno-runjob
+  body: json
+  auth: none
+}
+
+body:json {
+  {"description": "ใช้ทดสอบการแปลง Step", "task_queue": "bruno-other-queue", "config_schema": [{"key": "report_id", "label": "Report ID", "type": "text", "required": true}], "default_timeout_seconds": 120, "default_max_attempts": 2}
+}
+
+tests {
+  test("ตอบ 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+}

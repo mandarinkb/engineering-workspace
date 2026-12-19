@@ -49,7 +49,7 @@ internal/
   external/                ขาออก: implement port ด้วยระบบภายนอก
     temporal/              Engine, Scheduler, Execute (workflow function), Activities.RunStep
     k8s/                   JobActivities.RunKubernetesJob
-    bots/                  httpstatus, externaljob (implement bot.Bot)
+    bots/                  httpstatus (implement bot.Bot)
 
   repository/              ขาออก: implement Repository port (storage)
     memory/                job repository แบบ in-memory
@@ -78,7 +78,7 @@ internal/
 | `logger.Pruner` | `domain/logger` | `repository/postgres.Logger` (ใช้โดย `usecase/logretention`) |
 | `schedule.Scheduler` | `domain/schedule` | `external/temporal.Scheduler` |
 | `workflow.Engine` | `domain/workflow` | `external/temporal.Engine` |
-| `bot.Bot` | `domain/bot` | `external/bots/httpstatus`, `external/bots/externaljob` |
+| `bot.Bot` | `domain/bot` | `external/bots/httpstatus` |
 
 ### `usecase`
 

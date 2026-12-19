@@ -41,10 +41,9 @@ type Job struct {
 	Config  map[string]string `json:"config"`   // ค่า config ที่ user กรอกมาตอนสร้าง job
 	// TimeoutSeconds คือ timeout เฉพาะของ job นี้ (หน่วยวินาที) — ถ้าเป็น 0 (ไม่ได้ระบุมา)
 	// worker.Pool จะใช้ timeout กลางของทั้งระบบแทน (ค่าที่ตั้งไว้ตอนสร้าง worker.NewPool)
-	// เพิ่ม field นี้เพราะ bot บางตัว (เช่น externaljob ที่ shell out ไปเรียก binary
-	// ภายนอกที่ใช้เวลาทำงานไม่แน่นอน) ต้องการเวลามากกว่า/น้อยกว่า timeout กลาง 30 วินาที
-	// ที่ bot อื่นอย่าง http-status-checker ใช้พอดีอยู่แล้ว — ให้ผู้เรียก API ระบุต่อ job
-	// แต่ละครั้งได้แทนที่จะบังคับใช้ค่าเดียวกันทุก bot ในระบบ (ดู EXTERNAL-JOB-BOT-TODO.md)
+	// เพิ่ม field นี้เพราะ bot บางตัว (ที่เรียกงานภายนอกซึ่งใช้เวลาทำงานไม่แน่นอน) ต้องการเวลา
+	// มากกว่า/น้อยกว่า timeout กลาง 30 วินาที ที่ bot อื่นอย่าง http-status-checker ใช้พอดีอยู่แล้ว
+	// — ให้ผู้เรียก API ระบุต่อ job แต่ละครั้งได้แทนที่จะบังคับใช้ค่าเดียวกันทุก bot ในระบบ
 	TimeoutSeconds int        `json:"timeout_seconds,omitempty"`
 	Status         Status     `json:"status"`               // สถานะปัจจุบันของ job (ดู const ด้านบน)
 	Summary        string     `json:"summary,omitempty"`    // ข้อความสรุปผลลัพธ์ (มีค่าก็ต่อเมื่อ Status = succeeded)

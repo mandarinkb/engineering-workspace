@@ -26,6 +26,9 @@
   ├─ /schedules/{id}           รายละเอียดและปุ่มจัดการ
   └─ /schedules/{id}/edit      แก้ไข Schedule
 /workflows                     ผังขั้นตอน (steps) ของแต่ละ Schedule
+/registry                      ทะเบียน Job (งานที่ deploy เป็น container แยกจาก BOP)
+  ├─ /registry/new             เพิ่ม Job
+  └─ /registry/{name}/edit|run แก้ไข / สั่งรันครั้งเดียว
 /workflow-runs                 ประวัติ Workflow Run
   ├─ /workflow-runs/new        สั่งรัน Workflow ครั้งเดียว
   └─ /workflow-runs/{id}       รายละเอียดของ run
@@ -45,6 +48,7 @@
 | Jobs | ประวัติ Job |
 | Schedules | รายการ Schedule |
 | Workflows | ผังขั้นตอนของแต่ละ Schedule (ดู 1.10) |
+| Job Registry | ทะเบียน Job ภายนอก เพิ่ม/แก้/ลบ/สั่งรัน (ดู 1.15) |
 | Workflow Runs | ประวัติ Workflow Run |
 | Temporal UI ↗ | เปิด Temporal UI ในแท็บใหม่ (ที่อยู่ตั้งตอน build ผ่าน `NEXT_PUBLIC_TEMPORAL_UI_URL`) |
 
@@ -89,7 +93,7 @@
 |---|---|
 | ช่อง `ค้นหา bot...` | กรองรายการ Bot ตามชื่อ |
 | การ์ด Bot (ชื่อ + "N config fields") | คลิกเพื่อเปิดฟอร์มสั่งรัน Bot นั้น (เปิดทีละตัว) |
-| ฟอร์ม **รัน {ชื่อ bot}** | ช่องกรอกตาม config ของ Bot (เช่น `http-status-checker` มี URL ที่ต้องกรอก `external-job` มี Job Code และ Extra Arguments) ช่องที่มี `*` บังคับกรอก |
+| ฟอร์ม **รัน {ชื่อ bot}** | ช่องกรอกตาม config ของ Bot (เช่น `http-status-checker` มี URL ที่ต้องกรอก) ช่องที่มี `*` บังคับกรอก |
 | ปุ่ม **รัน {ชื่อ bot}** | สร้าง Job ใหม่แล้วพาไป `/jobs/{id}` |
 
 ## 1.5 Jobs (`/jobs`)
@@ -374,3 +378,20 @@ BOP อ่านข้อมูลของ Schedule และ Workflow Run จ�
 - **Terminate / Request Cancellation** → สถานะ run เปลี่ยนเป็น terminated/cancelled ใน BOP
 - **Pause / Edit Schedule** ใน Temporal → ไปเปลี่ยนสถานะหรือการตั้งค่าที่ BOP แสดง ถ้าแก้ Edit อาจทำให้ steps ไม่อยู่ในรูปแบบที่ BOP อ่านได้
 - ปุ่มที่ทำลายข้อมูลทั้งหมด (Terminate, Delete, Reset) ย้อนกลับไม่ได้ ควรทำเมื่อรู้ว่าทำอะไรอยู่
+
+## 1.15 Job Registry (`/registry`)
+
+ทะเบียนของงานที่ deploy เป็น container แยกจาก BOP (ภาษาใดก็ได้ที่มี Temporal SDK) เพิ่ม Job ใหม่ได้โดยไม่ต้อง deploy BOP ใหม่ ดูการออกแบบที่ [job-registry.md](../bot-orchestration-platform/docs/specs/job-registry.md) และวิธีทำ container ที่ [remote-job-worker](../remote-job-worker/README.md)
+
+| ส่วน | หน้าที่ |
+|---|---|
+| ตาราง | ชื่อ, task queue, สถานะ worker, ชื่อช่อง config, ปุ่มจัดการ รีเฟรชเอง |
+| ป้าย Worker | **online (N)** มี worker ดึงคิวนี้อยู่ใน "ไม่กี่นาทีที่ผ่านมา" · **offline** ไม่มี worker (สั่งรันแล้วจะรอ) · **unknown** ถามสถานะไม่ได้ ค่านี้เป็นค่าประมาณ worker ที่เพิ่งดับอาจยังขึ้น online อยู่ช่วงสั้นๆ |
+| **+ เพิ่ม Job** | ฟอร์ม: ชื่อ (ตัวพิมพ์เล็ก ตัวเลข ขีด แก้ทีหลังไม่ได้), คำอธิบาย, Task queue (ห้าม `bop-workflows`), ช่อง config (key, ชื่อที่แสดง, ชนิด text/url, บังคับหรือไม่), Timeout เริ่มต้น, จำนวนครั้งที่ลองเริ่มต้น |
+| **รัน** | ฟอร์มที่สร้างจากช่อง config ของ Job สั่งรันหนึ่งครั้ง (Workflow Run หนึ่ง Step) แล้วไปหน้ารายละเอียด Run ถ้าไม่มี worker ดึงคิวอยู่ ระบบปฏิเสธ (409) และมีปุ่ม "รันต่อแม้ไม่มี worker" |
+| **แก้ไข** | แทนที่ทั้งก้อน (ไม่ใช่แก้บางช่อง) |
+| **ลบ** | เอา Job ออกจากทะเบียน (มีกล่องยืนยัน) Schedule ที่สร้างไปแล้วไม่เปลี่ยน เพราะเก็บคิวไว้ในตัวเอง |
+
+**ใช้ Job ในทะเบียนใน Step:** dropdown ของ Step มี 2 กลุ่ม "Bot ในระบบ" และ "Job ในทะเบียน" เลือก Job แล้วช่อง config สร้างจากที่ลงทะเบียนไว้ และไม่ต้องเลือก "รันที่ไหน" (คิวมาจากทะเบียน backend เติมให้ตอนบันทึก) การบันทึก Schedule ใหม่จะแปลงคิวตามทะเบียนล่าสุด ส่วนการแก้ทะเบียนเฉยๆ ไม่กระทบ Schedule ที่มีอยู่ ในผังหน้า Workflows ถ้า Step ส่งไปคิวภายนอกแต่ชื่อไม่อยู่ในทะเบียน จะมีข้อความ "ไม่อยู่ในทะเบียน" (ยังรันได้ตามเดิม)
+
+**คำเตือน:** ค่า config ถูกเก็บใน Temporal history แบบอ่านได้ ห้ามใส่ความลับ ให้ Job อ่านความลับจาก environment ของ container ตัวเอง

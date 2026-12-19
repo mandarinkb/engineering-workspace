@@ -1,0 +1,19 @@
+meta {
+  name: List job definitions
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/job-definitions
+  body: none
+  auth: none
+}
+
+tests {
+  test("ตอบ 200 เป็น array ที่มีรายการของเรา", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.be.an("array");
+    expect(res.getBody().map((d) => d.name)).to.include("bruno-jobdef");
+  });
+}

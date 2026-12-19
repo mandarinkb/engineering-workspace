@@ -1,0 +1,25 @@
+meta {
+  name: Job with no worker shows 0 or unknown workers
+  type: http
+  seq: 21
+}
+
+get {
+  url: {{baseUrl}}/job-definitions/bruno-runjob
+  body: none
+  auth: none
+}
+
+tests {
+  test("workers_online มี field เสมอ และเป็น 0 หรือ null (ไม่มี worker ของคิวนี้)", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.have.property("workers_online");
+    expect([0, null]).to.include(res.getBody().workers_online);
+  });
+
+  // จำไว้ว่า Temporal ตอบเรื่อง worker ได้จริงไหม: ข้อ 22 จะรันเฉพาะเมื่อรู้แน่ว่าเป็น 0 เพราะถ้าถามไม่ได้ (null)
+  // การรันจะไม่ถูกบล็อกและสร้าง Run ที่ค้างตลอดไป ซึ่งจะทำให้สคริปต์ล้างข้อมูลทดสอบไม่ยอมลบ
+  test("บันทึกว่าถามจำนวน worker ได้หรือไม่", function () {
+    bru.setVar("queueProbeWorks", res.getBody().workers_online === 0);
+  });
+}

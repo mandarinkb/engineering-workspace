@@ -1,0 +1,22 @@
+meta {
+  name: Create job definition on the reserved BOP queue
+  type: http
+  seq: 6
+}
+
+put {
+  url: {{baseUrl}}/job-definitions/bruno-reserved
+  body: json
+  auth: none
+}
+
+body:json {
+  {"task_queue": "bop-workflows"}
+}
+
+tests {
+  test("ตอบ 400 เพราะคิว bop-workflows เป็นของ BOP เอง", function () {
+    expect(res.getStatus()).to.equal(400);
+    expect(res.getBody()).to.include("task_queue");
+  });
+}

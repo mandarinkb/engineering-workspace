@@ -49,7 +49,7 @@ cmd/bop-worker/main.go   composition root ของ Temporal Worker process — 
    │   ├── temporal     Engine/Scheduler (implement port ด้วย Temporal client) + Execute (workflow
    │   │                function) + Activities.RunStep (Temporal Activity ที่เรียก bot.Bot.Run)
    │   ├── k8s          JobActivities.RunKubernetesJob — K8s Job hybrid execution
-   │   └── bots         httpstatus (zero dependency), externaljob (shell out ผ่าน os/exec)
+   │   └── bots         httpstatus (zero dependency)
    │
    ├── internal/repository            ขาออก: implementation ของ Repository port (storage)
    │   └── memory       Job/Schedule repository แบบ in-memory (PostgreSQL จะมาอยู่ข้างกันใน Phase 0.4)
@@ -62,7 +62,6 @@ cmd/bop-worker/main.go   composition root ของ Temporal Worker process — 
 ```
 
 **3 ทางเลือกในการรัน job ที่ไม่ใช่ local Go bot** (ดู [FEATURES.md](FEATURES.md) สำหรับตารางเทียบสั้นๆ):
-- `internal/external/bots/externaljob` — shell out ในเครื่อง/container เดียวกับ BOP ([EXTERNAL-JOB-BOT-TODO.md](EXTERNAL-JOB-BOT-TODO.md))
 - `workflow.Step.TaskQueue` — route ไป Temporal worker คนละ repo/process ([REMOTE-JOB-WORKER-TODO.md](REMOTE-JOB-WORKER-TODO.md), reference implementation ที่ [projects/remote-job-worker/](../remote-job-worker/README.md))
 - `internal/external/k8s/k8sjob.go` (`workflow.Step.K8sJob`) — สั่งสร้าง Kubernetes Job ต่อการรันหนึ่งครั้ง ([K8S-JOB-HYBRID-EXECUTION-TODO.md](K8S-JOB-HYBRID-EXECUTION-TODO.md))
 
@@ -125,7 +124,7 @@ docker compose up -d bop-api bop-worker
 ```bash
 curl localhost:8080/bots                                                       # list bot + config schema (ใช้ทำ dynamic form)
 curl -X POST localhost:8080/bots/http-status-checker/jobs -d '{"url":"https://example.com"}'
-curl -X POST 'localhost:8080/bots/external-job/jobs?timeout_seconds=120' -d '{"jobcode":"SEND_REPORT","extra_args":"--dry-run"}'  # timeout_seconds เป็น query param (optional) — ดูหัวข้อ "Bot: external-job" ด้านล่าง
+curl -X POST 'localhost:8080/bots/http-status-checker/jobs?timeout_seconds=120' -d '{"url":"https://example.com"}'  # timeout_seconds เป็น query param (optional) — ดูหัวข้อ "Timeout ต่อ job/step" ด้านล่าง
 curl localhost:8080/jobs
 curl localhost:8080/jobs/<id>
 curl localhost:8080/jobs/<id>/logs                # snapshot log ทั้งหมด ณ ตอนนี้ (REST)
@@ -157,27 +156,34 @@ curl -X POST localhost:8080/schedules/check-example-com-v2/backfill -d '{"start_
 curl -X DELETE localhost:8080/schedules/check-example-com-v2
 ```
 
-## Bot: external-job (shell out ไปเรียก binary ภายนอก)
+## งานภายนอก (Job ที่อยู่คนละ container/เซิร์ฟเวอร์)
 
-`internal/external/bots/externaljob` คือ bot ที่ห่อ Go binary แยกต่างหาก (compile ไว้แล้ว ไม่ใช่ source code ส่วนหนึ่งของ repo นี้) ที่มี "jobcode" หลายตัวรวมอยู่ในไฟล์เดียว (`./your-binary --jobcode=SEND_REPORT`) ให้สั่งรัน/schedule ผ่าน BOP ได้เหมือน bot อื่นๆ **โดยไม่แก้โค้ดของ binary เดิมเลยแม้แต่บรรทัดเดียว** — ดู decision log เต็มๆ ที่ [EXTERNAL-JOB-BOT-TODO.md](EXTERNAL-JOB-BOT-TODO.md)
+BOP ไม่รันงานภายนอกในเครื่องเดียวกับตัวเอง (เลิกใช้ Bot `external-job` ที่ shell out ไปเรียก binary ตาม [ADR 0005](docs/adr/0005-remove-external-job-bot.md)) งานที่เขียนด้วยภาษาใดก็ได้ deploy เป็น container แยก แล้วให้ BOP สั่งผ่านสองทางด้านล่าง
 
-- **Generic bot เดียว ไม่ใช่ 1 bot ต่อ 1 jobcode** — `ConfigSchema()` มี `jobcode` (required, free text) และ `extra_args` (optional, free text คั่นด้วยช่องว่าง ต่อท้าย `--jobcode=<code>` เป็น argument เพิ่ม) เพิ่ม jobcode ใหม่ในไฟล์ binary เดิมทีหลังไม่ต้อง build/deploy BOP ใหม่เลย
-- **Path ของ binary** — hardcode เป็น `defaultBinaryPath` ใน `internal/external/bots/externaljob/externaljob.go` (ปัจจุบันเป็น placeholder เพราะยังไม่มี binary จริงให้ทดสอบ) — ต้องแก้ค่านี้ตรงๆ ให้ตรง path จริงบนเครื่อง/container ที่รัน `cmd/bop` และ `cmd/bop-worker` ก่อนใช้งานจริง และต้อง copy binary เข้า Dockerfile ของทั้งสอง process ตอน containerize (roadmap Phase 2.1 — ยังไม่ทำ)
-- **Exit code semantics** — exit code `0` = สำเร็จ, อื่นๆ = ล้มเหลวด้วย error ธรรมดา (retryable — Temporal/worker pool จะ retry ได้ตาม RetryPolicy ปกติ เพราะถือว่า exit code ที่ไม่ใช่ 0 อาจเกิดจากปัญหาชั่วคราวของ binary เอง) ต่างจาก jobcode ที่ไม่ได้ระบุมาเลยซึ่งเป็น `bot.ConfigError` (non-retryable)
-- **Log streaming** — stdout/stderr ของ process ลูกถูกอ่านคนละ goroutine พร้อมกัน (กัน deadlock ตอน pipe เต็ม) แล้วส่งเข้า `log()` แบบ real-time ทันที บรรทัดจาก stderr มี prefix `[stderr] ` กำกับ
-- **Cancellation ฆ่าทั้ง process group** — ตั้ง `Setpgid: true` แล้ว kill ทั้งกลุ่ม (`syscall.Kill(-pid, ...)`) ไม่ใช่แค่ process ลูกโดยตรง เพราะถ้า binary เปิด subprocess ของตัวเองต่ออีกที (เช่น shell script ที่เรียก `sleep`/`curl`) การ kill แค่ตัวแรกจะทิ้ง grandchild เป็น orphan ที่ยังถือ stdout/stderr pipe ค้างไว้ ทำให้ log streaming ค้างรอ EOF ไม่มีวันมาถึง (พิสูจน์จริงด้วย test `TestRun_ContextCancelKillsProcess`)
+### ทะเบียน Job (Job Registry)
+
+ทะเบียนเก็บงานภายนอกที่ลงทะเบียนไว้ แก้ได้ขณะระบบรัน ไม่ต้อง deploy BOP ใหม่ ([spec](docs/specs/job-registry.md), สถานะ: กำลังทำทีละ ticket — ตอนนี้มี CRUD แล้ว ส่วนการใช้เป็น Step/Schedule และสถานะ worker ยังไม่มี)
+
+| Endpoint | หน้าที่ |
+|---|---|
+| `GET /job-definitions` | รายการทั้งหมด เรียงตามชื่อ |
+| `GET /job-definitions/{name}` | รายการเดียว (404 ถ้าไม่มี) |
+| `PUT /job-definitions/{name}` | สร้างใหม่ (201) หรือแทนที่ทั้งก้อน (200) body: `description`, `task_queue` (บังคับ), `config_schema` (`key`, `label`, `type` = `text` หรือ `url`, `required`), `default_timeout_seconds`, `default_max_attempts` |
+| `DELETE /job-definitions/{name}` | ลบ (204, 404 ถ้าไม่มี) |
+
+ทุก endpoint ต้องมี session กฎหลัก: ชื่อ `^[a-z0-9][a-z0-9-]{1,62}$` และห้ามซ้ำกับชื่อ Bot ที่ฝังอยู่ (409), `task_queue` ห้ามเป็น `bop-workflows` (คิวของ BOP เอง), config key ห้ามซ้ำและไม่เกิน 50 ช่อง ค่าใน config ถูกเก็บใน Temporal history แบบอ่านได้ **ห้ามใส่ความลับ**
 
 ### Timeout ต่อ job/step (per-job/per-step timeout)
 
-เดิมทั้งระบบใช้ timeout เดียวตายตัว 30 วินาที (`worker.NewPool` ใน `cmd/bop/main.go`, `ActivityOptions.StartToCloseTimeout` ใน `internal/external/temporal/workflow.go`) ทุก bot เหมือนกันหมด — ไม่พอสำหรับ `external-job` ที่ jobcode บางตัวอาจใช้เวลานานกว่านั้นมาก จึงเพิ่มความสามารถกำหนด timeout ได้ต่อ job/step แต่ละครั้งแทน (ยังคง 30 วินาทีเป็นค่า default ถ้าไม่ได้ระบุมา — bot เดิมอย่าง `http-status-checker` ไม่กระทบเลย):
+เดิมทั้งระบบใช้ timeout เดียวตายตัว 30 วินาที (`worker.NewPool` ใน `cmd/bop/main.go`, `ActivityOptions.StartToCloseTimeout` ใน `internal/external/temporal/workflow.go`) ทุก bot เหมือนกันหมด — ไม่พอสำหรับงานที่ใช้เวลานานกว่านั้นมาก จึงเพิ่มความสามารถกำหนด timeout ได้ต่อ job/step แต่ละครั้งแทน (ยังคง 30 วินาทีเป็นค่า default ถ้าไม่ได้ระบุมา — bot เดิมอย่าง `http-status-checker` ไม่กระทบเลย):
 
-- **Job เดี่ยว** (`POST /bots/{name}/jobs`) — ระบุผ่าน query parameter `timeout_seconds` (จำนวนเต็มบวก หน่วยวินาที) เช่น `POST /bots/external-job/jobs?timeout_seconds=120` — เลือกใช้ query param แทนที่จะห่อ JSON body ใหม่ เพราะ body เดิมคือ `bot.Config` ล้วนๆ (flat map) อยู่แล้ว การเปลี่ยนรูปแบบ body จะทำลาย wire format ที่ dashboard เรียกอยู่
-- **Workflow step / schedule** — `workflow.Step` มี field `timeout_seconds` (optional) เพิ่มมาแล้ว ใช้ได้ทันทีใน `POST /schedules` เช่น `{"bot_name": "external-job", "config": {...}, "timeout_seconds": 300}`
+- **Job เดี่ยว** (`POST /bots/{name}/jobs`) — ระบุผ่าน query parameter `timeout_seconds` (จำนวนเต็มบวก หน่วยวินาที) เช่น `POST /bots/http-status-checker/jobs?timeout_seconds=120` — เลือกใช้ query param แทนที่จะห่อ JSON body ใหม่ เพราะ body เดิมคือ `bot.Config` ล้วนๆ (flat map) อยู่แล้ว การเปลี่ยนรูปแบบ body จะทำลาย wire format ที่ dashboard เรียกอยู่
+- **Workflow step / schedule** — `workflow.Step` มี field `timeout_seconds` (optional) เพิ่มมาแล้ว ใช้ได้ทันทีใน `POST /schedules` เช่น `{"bot_name": "http-status-checker", "config": {...}, "timeout_seconds": 300}`
 - ทั้งสองทางเก็บค่าเป็น `int` (`job.Job.TimeoutSeconds`/`workflow.Step.TimeoutSeconds`) — `0` (ไม่ได้ระบุ) แปลว่า "ใช้ default ของระบบ" เสมอ
 
 ## รัน step ผ่าน remote Temporal worker (task queue แยกกัน คนละ repo)
 
-ทางเลือกที่สอง (คู่กับ `internal/external/bots/externaljob` ด้านบน) สำหรับ job/binary ที่อยู่ **คนละ repository และ deploy คนละจังหวะกับ BOP จริงๆ** — แทนที่จะ shell out ในเครื่อง/container เดียวกัน ให้ repo นั้นรัน Temporal Worker ของตัวเอง (embed `go.temporal.io/sdk` เอง — repo นั้นแก้โค้ดได้ ต่างจาก `externaljob` ที่ตั้งใจไม่แตะ binary เดิม) แล้ว BOP route ไปหา task queue นั้นแทนที่จะรันผ่าน local `bot.Bot` registry เลย รายละเอียด contract เต็มๆ ที่ repo ภายนอกต้อง implement อยู่ที่ [REMOTE-JOB-WORKER-TODO.md](REMOTE-JOB-WORKER-TODO.md)
+ทางเลือกหลักสำหรับ job/binary ที่อยู่ **คนละ repository และ deploy คนละจังหวะกับ BOP จริงๆ** — ให้ repo นั้นรัน Temporal Worker ของตัวเอง (embed `go.temporal.io/sdk` เอง) แล้ว BOP route ไปหา task queue นั้นแทนที่จะรันผ่าน local `bot.Bot` registry เลย รายละเอียด contract เต็มๆ ที่ repo ภายนอกต้อง implement อยู่ที่ [REMOTE-JOB-WORKER-TODO.md](REMOTE-JOB-WORKER-TODO.md)
 
 - **`workflow.Step.TaskQueue`** (optional) — ค่าว่าง (default) ใช้ local `Activities.RunStep` ตามเดิมทุกประการ (lookup `bot.Bot` จาก registry ของ `cmd/bop-worker`) ถ้าระบุ Temporal จะส่ง Activity call ไปยัง worker process ที่ poll task queue ชื่อนั้นแทน (คนละ repo/binary/แม้แต่คนละภาษาก็ได้) — กลไกนี้เป็นของ Temporal เองล้วนๆ (`workflow.ActivityOptions.TaskQueue`) ไม่ได้เขียน routing logic เพิ่มเองเลยสักบรรทัด
 - **`POST /workflow-runs`** — endpoint ใหม่ รัน step (1 หรือหลาย step) ทันทีแบบ ad-hoc โดยไม่ต้องสร้าง schedule ก่อน ใช้ได้ทั้งกับ step local และ step ที่มี `task_queue` (เพราะ routing ตัดสินใจต่อ step อยู่แล้ว) — คือช่องทางที่ทำให้ "job เดี่ยว" route ไป remote task queue ได้ (ต่างจาก `POST /bots/{name}/jobs` ที่ผ่าน `worker.Pool` ล้วนๆ ไม่มี Temporal เกี่ยวข้องเลย จึง route ข้าม task queue ไม่ได้)
@@ -195,7 +201,7 @@ curl localhost:8080/workflow-runs/<workflow_id>   # poll สถานะ/ผล�
 
 ## รัน step ผ่าน Kubernetes Job (ephemeral container ต่อการรันหนึ่งครั้ง)
 
-ทางเลือกที่สาม (คู่กับ `externaljob` และ remote Temporal worker ด้านบน) — ดู design doc เต็มๆ พร้อมตารางเทียบทั้ง 3 ทางเลือกที่ [K8S-JOB-HYBRID-EXECUTION-TODO.md](K8S-JOB-HYBRID-EXECUTION-TODO.md) แทนที่จะมี worker รันค้างไว้ตลอด (poll task queue) ให้ **Temporal Activity ของ `cmd/bop-worker` เองสั่งสร้าง Kubernetes `Job` (ephemeral container) ต่อการรันหนึ่งครั้ง** แล้วรอดูผล — container image เป็นอะไรก็ได้ ไม่ต้อง embed Temporal SDK เข้าไปในโค้ดของ job เองเลยด้วยซ้ำ (ต่างจาก remote worker) แลกกับ cold-start latency ที่สูงกว่า
+ทางเลือกที่สอง (คู่กับ remote Temporal worker ด้านบน) — ดู design doc เต็มๆ พร้อมตารางเทียบที่ [K8S-JOB-HYBRID-EXECUTION-TODO.md](K8S-JOB-HYBRID-EXECUTION-TODO.md) แทนที่จะมี worker รันค้างไว้ตลอด (poll task queue) ให้ **Temporal Activity ของ `cmd/bop-worker` เองสั่งสร้าง Kubernetes `Job` (ephemeral container) ต่อการรันหนึ่งครั้ง** แล้วรอดูผล — container image เป็นอะไรก็ได้ ไม่ต้อง embed Temporal SDK เข้าไปในโค้ดของ job เองเลยด้วยซ้ำ (ต่างจาก remote worker) แลกกับ cold-start latency ที่สูงกว่า
 
 - **`workflow.Step.K8sJob *K8sJobSpec`** (optional) — nil = รันผ่าน `bot.Bot` registry/remote task queue ตามเดิมทุกประการ ถ้าไม่ nil จะข้ามทั้งสองทางนั้นไปเลย แล้วเรียก activity คนละตัว/คนละ registry (`K8sJobActivityName = "RunKubernetesJob"`) แทน — `K8sJobSpec` มี `image` (required), `command`/`args`/`env` (optional), `namespace` (optional, default `bop-jobs`)
 - **`internal/external/k8s/k8sjob.go`** (`JobActivities.RunKubernetesJob`) — สร้าง `batchv1.Job` ด้วย **`BackoffLimit: 0` เสมอ** (สำคัญมาก — ให้ Temporal `RetryPolicy` เป็นเจ้าของ retry decision แต่ผู้เดียว ไม่ให้ K8s retry ซ้อนอีกชั้น) poll สถานะเป็นระยะพร้อม `activity.RecordHeartbeat`, stream log ของ Pod เข้า BOP logger ทันทีที่ Job จบ (ก่อน TTL controller ลบ Job ทิ้ง), และลบ Job ทิ้งทันทีถ้า activity ถูกยกเลิก/timeout (กัน orphan Job ทำงานต่อในเบื้องหลัง)

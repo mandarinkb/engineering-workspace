@@ -1,0 +1,18 @@
+meta {
+  name: Existing schedule keeps the queue it was created with
+  type: http
+  seq: 29
+}
+
+get {
+  url: {{baseUrl}}/schedules/bruno-runjob-schedule
+  body: none
+  auth: none
+}
+
+tests {
+  test("Schedule เดิมไม่เปลี่ยนตามทะเบียน (ถ่ายภาพ) จนกว่าจะบันทึกใหม่", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().steps[0].task_queue).to.equal("bruno-no-worker-queue");
+  });
+}

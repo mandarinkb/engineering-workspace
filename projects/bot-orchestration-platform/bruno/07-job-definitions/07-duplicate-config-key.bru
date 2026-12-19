@@ -1,0 +1,22 @@
+meta {
+  name: Create job definition with duplicate config keys
+  type: http
+  seq: 7
+}
+
+put {
+  url: {{baseUrl}}/job-definitions/bruno-dupkey
+  body: json
+  auth: none
+}
+
+body:json {
+  {"task_queue": "bruno-queue", "config_schema": [{"key": "a", "label": "A", "type": "text"}, {"key": "a", "label": "B", "type": "text"}]}
+}
+
+tests {
+  test("ตอบ 400 และระบุ index ของช่องที่ซ้ำ", function () {
+    expect(res.getStatus()).to.equal(400);
+    expect(res.getBody()).to.include("config_schema[1].key");
+  });
+}

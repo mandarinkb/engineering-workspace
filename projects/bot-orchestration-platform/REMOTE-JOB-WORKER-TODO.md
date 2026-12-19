@@ -6,7 +6,7 @@
 
 โปรเจกต์หลักคือ **Bot Orchestration Platform (BOP)** — ดูภาพรวมทั้งหมดที่ [FULLSTACK-INFRA-ROADMAP.md](../../FULLSTACK-INFRA-ROADMAP.md) และ [README.md](README.md)
 
-เอกสารนี้เป็น**ทางเลือกที่สอง**คู่กับ [EXTERNAL-JOB-BOT-TODO.md](EXTERNAL-JOB-BOT-TODO.md) (`internal/bots/externaljob` — shell out ไปเรียก binary ในเครื่อง/container เดียวกัน) สำหรับกรณีที่ job/binary อยู่**คนละ repository และอยากแยก deploy คนละจังหวะกับ BOP จริงๆ** (ไม่ใช่แค่คนละไฟล์ในเครื่องเดียวกัน) — แลกกับที่ repo นั้นต้องแก้โค้ดเพื่อ embed Temporal Go SDK เอง (ต่างจาก `externaljob` ที่ตั้งใจไม่แตะ binary เดิมเลย)
+เอกสารนี้เป็น**ทางเลือกหลัก**สำหรับงานภายนอก (ทางเลือกเดิมคือ [EXTERNAL-JOB-BOT-TODO.md](EXTERNAL-JOB-BOT-TODO.md) ที่เลิกใช้แล้ว ดู ADR 0005) สำหรับกรณีที่ job/binary อยู่**คนละ repository และอยากแยก deploy คนละจังหวะกับ BOP จริงๆ** (ไม่ใช่แค่คนละไฟล์ในเครื่องเดียวกัน) — แลกกับที่ repo นั้นต้องแก้โค้ดเพื่อ embed Temporal Go SDK เอง
 
 มี**ทางเลือกที่สาม**ด้วย (ยังเป็นแค่ design doc ยังไม่ implement) ที่ [K8S-JOB-HYBRID-EXECUTION-TODO.md](K8S-JOB-HYBRID-EXECUTION-TODO.md) — แทนที่จะมี worker รันค้างไว้ตลอด (แบบเอกสารนี้) ให้ Temporal Activity ของ BOP เองสั่งสร้าง Kubernetes Job (ephemeral container) ต่อการรันหนึ่งครั้งแทน scale-to-zero ได้จริงแต่แลกกับ cold-start latency — ดูตารางเทียบ 3 ทางเลือกที่เอกสารนั้น
 
@@ -55,7 +55,7 @@ type Step struct {
 }
 
 func RunStep(ctx context.Context, step Step) (string, error) {
-    // step.Config["jobcode"], step.Config["extra_args"] ฯลฯ ตามที่ BOP ส่งมา (เหมือน bot.Config ของ internal/bots/externaljob)
+    // step.Config["jobcode"], step.Config["extra_args"] ฯลฯ ตามที่ BOP ส่งมา 
     // ทำงานจริง แล้วคืน summary string สั้นๆ (จะไปโผล่ใน StepResult.Summary ที่ GET /workflow-runs/{id} คืนกลับ) กับ error (nil ถ้าสำเร็จ)
     ...
 }
@@ -99,6 +99,6 @@ curl localhost:8080/workflow-runs/<workflow_id>   # poll ผลลัพธ์
 ## Reference
 
 - [internal/workflow/workflow.go](internal/workflow/workflow.go), [internal/workflow/temporal.go](internal/workflow/temporal.go), [internal/api/http/handler.go](internal/api/http/handler.go) — โค้ดฝั่ง BOP ที่เกี่ยวข้องโดยตรง
-- [EXTERNAL-JOB-BOT-TODO.md](EXTERNAL-JOB-BOT-TODO.md) — ทางเลือกแรก (local exec ในเครื่อง/container เดียวกัน) ยังใช้งานคู่กันได้ เหมาะกับ binary ที่ไม่คุ้มแก้เป็น Temporal worker
+- [EXTERNAL-JOB-BOT-TODO.md](EXTERNAL-JOB-BOT-TODO.md) — ทางเลือกเดิม (local exec ในเครื่อง/container เดียวกัน) เลิกใช้แล้ว ดู ADR 0005
 - Temporal Go SDK docs: [`go.temporal.io/sdk/worker`](https://pkg.go.dev/go.temporal.io/sdk/worker), [`go.temporal.io/sdk/activity`](https://pkg.go.dev/go.temporal.io/sdk/activity)
 - [FULLSTACK-INFRA-ROADMAP.md](../../FULLSTACK-INFRA-ROADMAP.md) — roadmap เต็มของ BOP
