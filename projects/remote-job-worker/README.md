@@ -1,52 +1,57 @@
-# remote-job-worker
+# remote-job-worker — แม่แบบ container ของ Job ภายนอก
 
-Reference implementation ของ "remote Temporal worker" ตาม contract ที่ [REMOTE-JOB-WORKER-TODO.md](../bot-orchestration-platform/REMOTE-JOB-WORKER-TODO.md) (ใน [projects/bot-orchestration-platform/](../bot-orchestration-platform/README.md), แพลตฟอร์มหลักคือ **Bot Orchestration Platform / BOP**) กำหนดไว้ — พิสูจน์ว่า process/repo/Go module ที่แยกจาก BOP โดยสมบูรณ์ สามารถรับงานที่ BOP สั่งผ่าน Temporal task queue ได้จริง โดยที่ **ทั้งสองฝั่งไม่ต้อง import โค้ดของกันและกันเลยแม้แต่บรรทัดเดียว** (คุยกันด้วย JSON ผ่าน Temporal default DataConverter ล้วนๆ)
+แม่แบบ (และตัวอย่างอ้างอิง) ของ container ที่ทำงานให้ BOP: ต่อ Temporal ของ BOP, ดึงงานจากคิวของตัวเอง, รัน activity `RunStep` แล้วคืนผล และ **ลงทะเบียนตัวเองใน BOP** เพื่อให้ปรากฏใน dashboard โดยไม่ต้อง deploy BOP ใหม่ สัญญาเต็มอยู่ที่ [REMOTE-JOB-WORKER-TODO.md](../bot-orchestration-platform/REMOTE-JOB-WORKER-TODO.md) และการออกแบบทะเบียนที่ [job-registry.md](../bot-orchestration-platform/docs/specs/job-registry.md)
 
-โมดูลนี้เป็น **placeholder/reference** ไม่ใช่ implementation ของ jobcode จริงของเจ้าของ repo (ยังไม่มีให้ทดสอบตอนเขียนโค้ดนี้ — ดู [EXTERNAL-JOB-BOT-TODO.md](../bot-orchestration-platform/EXTERNAL-JOB-BOT-TODO.md) Open Question ข้อ 1 ที่ตัดสินใจไว้เหมือนกัน) — สลับ jobcode dispatch ใน `internal/jobs/jobs.go` เป็น logic จริงได้เมื่อรู้ jobcode จริงแล้ว โครง worker/main.go ไม่ต้องแก้เลย
+โมดูลนี้ไม่ import โค้ดของ BOP เลย คุยกันผ่านชื่อ activity (`RunStep`), ชื่อ task queue และ JSON ที่ตกลงกันไว้เท่านั้น ภาษาอื่นที่มี Temporal SDK ทำแบบเดียวกันได้
 
-## สถาปัตยกรรม
+## เพิ่ม Job ใหม่ใน 3 ขั้น
 
-```
-cmd/worker/main.go     ต่อ Temporal client, เปิด worker.Worker บน task queue "external-job-queue",
-                        register jobs.RunStep เป็น activity ชื่อ "RunStep"
-internal/jobs/jobs.go  Step (input type, JSON shape ตรงกับ workflow.Step ของฝั่ง BOP) +
-                        RunStep (activity function, dispatch ตาม Config["jobcode"])
-```
+1. **เขียนงาน:** คัดลอกโฟลเดอร์นี้เป็น repo ใหม่ แก้ `internal/jobs/jobs.go` (ฟังก์ชัน `RunStep` รับ `Step` ที่มี `bot_name` และ `config`) และแก้ `cmd/worker/definition.go` ให้ตรงกับงานจริง: คำอธิบาย, ช่อง config ที่ dashboard จะสร้างเป็นฟอร์ม, ค่าเริ่มต้นของ timeout/จำนวนครั้งที่ลอง
+2. **Deploy container:** `docker build` แล้วรันบนเซิร์ฟเวอร์ใดก็ได้ที่ต่อ Temporal ของ BOP ได้ ตัวอย่างที่ [docker-compose.example.yml](docker-compose.example.yml)
+3. **ใช้งาน:** ถ้าตั้ง `BOP_URL` และ `BOP_REGISTRATION_TOKEN` Job จะลงทะเบียนเองตอนเริ่มและขึ้นในหน้า Job Registry ทันที (ไม่ตั้ง = เพิ่มเองใน dashboard) จากนั้นสั่งรันครั้งเดียว ใส่เป็น Step ใน workflow หรือตั้ง Schedule ได้ผ่าน BOP ที่เดียว ไม่ต้องแตะ BOP
 
-ไม่มี `internal/workflow`/workflow function ใดๆ ในโมดูลนี้เลย — worker ตัวนี้มีหน้าที่แค่ "รับ-ทำ Activity" เท่านั้น ตัว workflow orchestration (ลำดับ step, retry policy, durable execution, scheduling) ยังเป็นหน้าที่ของ BOP (`cmd/bop-worker`) ทั้งหมดเหมือนเดิม
+deploy เวอร์ชันใหม่ของ Job = build และรัน container ใหม่ ลงทะเบียนซ้ำเองด้วยข้อมูลล่าสุด (PUT แทนที่ทั้งก้อน)
 
-## jobcode ตัวอย่างที่ implement ไว้ (placeholder)
+## ค่าตั้ง (environment variable)
 
-| jobcode | พฤติกรรม | สาธิตอะไร |
+| ตัวแปร | ค่าเริ่มต้น | ความหมาย |
 |---|---|---|
-| `PING` | สำเร็จทันที คืน `"pong"` | smoke test พื้นฐาน |
-| `LONG_TASK` | จำลองงานนาน 10 วินาที ส่ง heartbeat ทุก 2 วินาที | `activity.RecordHeartbeat` + เช็ค `ctx.Done()` ระหว่างทำงาน |
-| `FAIL_TRANSIENT` | คืน error ธรรมดา (retryable) | ปัญหาชั่วคราว (เช่น dependency ภายนอกล่มชั่วคราว) ที่อยาก retry ตาม default |
-| ว่างเปล่า/ไม่รู้จัก | คืน `temporal.ApplicationError` ชนิด `"ConfigError"` (non-retryable) | jobcode ผิด — retry กี่ครั้งก็ผลลัพธ์เดิม |
+| `TEMPORAL_ADDRESS` | `localhost:7233` | host:port ของ Temporal ที่ BOP ใช้ |
+| `TEMPORAL_NAMESPACE` | `default` | ต้อง namespace เดียวกับ BOP |
+| `TASK_QUEUE` | `external-job-queue` | คิวที่ดึงงาน ต้องตรงกับ `task_queue` ที่ลงทะเบียน และห้ามเป็น `bop-workflows` |
+| `BOP_URL` | (ว่าง = ไม่ลงทะเบียน) | API ของ BOP เช่น `http://bop-host:8080` |
+| `BOP_REGISTRATION_TOKEN` | | token ลงทะเบียน (ตรงกับ `BOP_REGISTRATION_TOKEN` ของ bop-api อย่างน้อย 16 ตัวอักษร) จำเป็นเมื่อตั้ง `BOP_URL` |
+| `JOB_NAME` | | ชื่อ Job ใน BOP (`a-z0-9` กับขีด 2-63 ตัว) คือค่า `bot_name` ที่ BOP ส่งมาใน Step จำเป็นเมื่อตั้ง `BOP_URL` |
 
-## รันยังไง
+ถ้า BOP ยังไม่ขึ้น container ลองลงทะเบียนใหม่เรื่อยๆ (รอเพิ่มทีละเท่าตัว สูงสุด 30 วินาที) โดยไม่ขัดการรับงาน ถ้า BOP ปฏิเสธ (token ผิด, ข้อมูลไม่ถูกต้อง, ชื่อชนกับ Bot ที่ฝังอยู่) จะ log ข้อความของ BOP แล้ว worker ทำงานต่อ ต้องแก้ค่าตั้งแล้ว deploy ใหม่
+
+## สัญญากับ BOP (สรุป)
+
+- ลงทะเบียน activity ชื่อ **`RunStep`** บนคิวของตัวเอง รับ JSON ของ Step (`bot_name`, `config`, `timeout_seconds` ...) คืนข้อความสรุปเป็น string
+- ผิดพลาดที่ลองใหม่ไม่หาย (config ผิด) คืน `temporal.NewApplicationError(..., "ConfigError", ...)` เพื่อไม่ให้ลองซ้ำ error อื่นลองซ้ำตามจำนวนครั้งของ Step
+- งานยาวต้องส่ง heartbeat (`activity.RecordHeartbeat`) และเลิกทำเมื่อ `ctx` ถูกยกเลิก
+- **ห้ามใส่ความลับใน `config`:** ค่านี้ถูกเก็บใน Temporal history แบบอ่านได้ ให้ Job อ่านความลับจาก environment ของ container ตัวเอง
+
+## เครือข่าย
+
+worker ต่อ **ออก** ไปหา Temporal (`TEMPORAL_ADDRESS`) และ BOP (`BOP_URL`) เท่านั้น ไม่ต้องเปิดพอร์ตรับเข้าที่เซิร์ฟเวอร์ของ Job แต่ Temporal ไม่มีการยืนยันตัวตนในตัว: อย่าเปิดพอร์ต 7233 สู่เครือข่ายกว้าง ใช้ VPN (เช่น WireGuard), firewall จำกัด IP ของเซิร์ฟเวอร์ Job หรือ mTLS ของ Temporal (ตอนนี้ Temporal บน Mini PC ผูกกับ `127.0.0.1` โดยตั้งใจ ต้องเลือกวิธีเปิดก่อนใช้ข้ามเครื่อง)
+
+## jobcode ตัวอย่างในแม่แบบ
+
+| jobcode | พฤติกรรม | สาธิต |
+|---|---|---|
+| `PING` | ตอบ `pong` ทันที | smoke test |
+| `LONG_TASK` | ทำงาน 10 วินาที ส่ง heartbeat ทุก 2 วินาที | heartbeat และการยกเลิก |
+| `FAIL_TRANSIENT` | error ธรรมดา (ลองซ้ำได้) | retry |
+| ว่าง/ไม่รู้จัก | `ConfigError` (ไม่ลองซ้ำ) | config ผิด |
+
+## พัฒนาและทดสอบ
 
 ```bash
-go build ./...
-go vet ./...
 go test -race ./...
-
-# ต้องมี Temporal server รันอยู่ก่อน (docker-compose.yml ของ projects/bot-orchestration-platform/)
-cd ../bot-orchestration-platform && docker compose up -d && cd -
-go run ./cmd/worker    # เริ่ม poll task queue "external-job-queue"
+# ต้องมี Temporal รันอยู่ (docker-compose.yml ของ projects/bot-orchestration-platform)
+go run ./cmd/worker                       # ไม่ลงทะเบียน (ไม่ตั้ง BOP_URL) ดึงคิว external-job-queue
+BOP_URL=http://localhost:8080 BOP_REGISTRATION_TOKEN=... JOB_NAME=example-jobs TASK_QUEUE=example-jobs-queue go run ./cmd/worker
 ```
 
-ทดสอบ trigger จากฝั่ง BOP (ต้องรัน `cmd/bop-worker` และ `cmd/bop` ของ BOP ด้วย — ดู README ของ BOP):
-
-```bash
-curl -X POST localhost:8080/workflow-runs -d '{
-  "workflow_name": "test-remote-ping",
-  "steps": [{"bot_name": "remote-ping", "config": {"jobcode": "PING"}, "task_queue": "external-job-queue"}]
-}'
-curl localhost:8080/workflow-runs/<workflow_id>   # ควรเห็น step สำเร็จ summary "pong"
-```
-
-## Reference
-
-- [REMOTE-JOB-WORKER-TODO.md](../bot-orchestration-platform/REMOTE-JOB-WORKER-TODO.md) — contract เต็มที่โมดูลนี้ implement ตาม
-- [EXTERNAL-JOB-BOT-TODO.md](../bot-orchestration-platform/EXTERNAL-JOB-BOT-TODO.md) — ทางเลือกแรก (local exec ในเครื่อง/container เดียวกับ BOP) เหมาะกับ binary ที่ไม่คุ้มแก้เป็น Temporal worker แบบนี้
+สั่งรันผ่าน BOP: `POST /job-definitions/example-jobs/runs` ด้วย `{"config": {"jobcode": "PING"}}` (ต้องมี session ตามปกติ)

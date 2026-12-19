@@ -25,6 +25,9 @@ type Server struct {
 	auth      *authuc.Service
 	db        DatabasePinger       // nil = โหมด memory ไม่มี database ให้ /readyz เช็ค
 	jobdefs   *jobregistry.Service // nil = ไม่เปิด endpoint ของทะเบียน Job
+	// registrationToken คือ token ที่ container ใช้ลงทะเบียน Job ตัวเอง (PUT /job-definitions/{name} เท่านั้น)
+	// ว่าง = ปิดช่องทางนี้ ต้องมี session เท่านั้น
+	registrationToken string
 }
 
 // ServerOption ปรับค่าของ Server ตอนสร้าง (ใช้กับสิ่งที่ไม่จำเป็นเสมอ เช่น database)
@@ -40,6 +43,16 @@ func (o databaseOption) apply(s *Server) { s.db = o.db }
 // pointer ที่ห่อเป็น interface เพราะจะไม่เท่ากับ nil)
 func WithDatabase(db DatabasePinger) ServerOption {
 	return databaseOption{db: db}
+}
+
+type registrationTokenOption struct{ token string }
+
+func (o registrationTokenOption) apply(s *Server) { s.registrationToken = o.token }
+
+// WithRegistrationToken ให้ container ลงทะเบียนตัวเองด้วย `Authorization: Bearer <token>` แทน session — ใช้ได้
+// กับ PUT /job-definitions/{name} เท่านั้น (ไม่รวมอ่าน ลบ หรือสั่งรัน) token ว่าง = ปิดช่องทางนี้
+func WithRegistrationToken(token string) ServerOption {
+	return registrationTokenOption{token: token}
 }
 
 type jobRegistryOption struct{ svc *jobregistry.Service }

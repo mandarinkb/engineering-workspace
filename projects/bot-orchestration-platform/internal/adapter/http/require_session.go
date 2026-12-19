@@ -2,7 +2,10 @@ package http
 
 import (
 	"context"
+	"crypto/sha256"
+	"crypto/subtle"
 	"net/http"
+	"strings"
 )
 
 // publicRoutes คือ route เดียวที่เรียกได้โดยไม่ต้องมี session — key คือ pattern ตรงตามที่
@@ -32,8 +35,20 @@ type sessionUserKey struct{}
 //
 // ไม่ห่อ ResponseWriter เลย http.Flusher ของ SSE (stream_job_logs.go) จึงยังใช้ได้เหมือนเดิม
 func (s *Server) requireSession(w http.ResponseWriter, r *http.Request) (*http.Request, bool) {
-	if _, pattern := s.mux.Handler(r); publicRoutes[pattern] {
+	_, pattern := s.mux.Handler(r)
+	if publicRoutes[pattern] {
 		return r, true
+	}
+	// ช่องทางลงทะเบียนของ container: เฉพาะ PUT /job-definitions/{name} เมื่อเปิดไว้และคำขอมี Bearer — ถ้ามี
+	// Bearer ต้องถูกต้อง ไม่ถอยไปใช้ session (ผิด = 401) ส่วนคำขออื่นทั้งหมดต้องมี session ตามเดิม
+	if s.registrationToken != "" && pattern == "PUT /job-definitions/{name}" {
+		if got, isBearer := bearerToken(r); isBearer {
+			if tokensEqual(got, s.registrationToken) {
+				return r, true
+			}
+			http.Error(w, "invalid registration token", http.StatusUnauthorized)
+			return r, false
+		}
 	}
 	username, ok := s.sessionUser(r)
 	if !ok {
@@ -58,6 +73,22 @@ func (s *Server) sessionUser(r *http.Request) (string, bool) {
 }
 
 // usernameFrom คืนชื่อ user ที่ requireSession ตรวจแล้วใส่ไว้ใน context
+// bearerToken คืนค่าหลัง "Bearer " ใน Authorization และบอกว่าเป็นรูปแบบ Bearer หรือไม่
+func bearerToken(r *http.Request) (string, bool) {
+	h := r.Header.Get("Authorization")
+	const prefix = "Bearer "
+	if len(h) < len(prefix) || !strings.EqualFold(h[:len(prefix)], prefix) {
+		return "", false
+	}
+	return strings.TrimSpace(h[len(prefix):]), true
+}
+
+// tokensEqual เทียบ token แบบเวลาคงที่ (เทียบ SHA-256 ของทั้งสองฝั่ง จึงไม่รั่วความยาวหรือตำแหน่งที่ต่าง)
+func tokensEqual(a, b string) bool {
+	ha, hb := sha256.Sum256([]byte(a)), sha256.Sum256([]byte(b))
+	return subtle.ConstantTimeCompare(ha[:], hb[:]) == 1
+}
+
 func usernameFrom(ctx context.Context) string {
 	username, _ := ctx.Value(sessionUserKey{}).(string)
 	return username

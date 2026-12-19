@@ -1,0 +1,16 @@
+# ตัวอย่างรัน Job นี้บนเซิร์ฟเวอร์ใดก็ได้ (ไม่ต้องเปิดพอร์ตรับเข้า: worker เป็นฝ่ายต่อออกไปหา Temporal เอง)
+# คัดลอกเป็น docker-compose.yml แล้วตั้งค่าผ่านไฟล์ .env (อย่า commit .env เพราะมี token):
+#   TEMPORAL_ADDRESS=<host>:7233          # Temporal ของ BOP — ต้องเข้าถึงได้จากเซิร์ฟเวอร์นี้ (ดู README หัวข้อเครือข่าย)
+#   BOP_URL=http://<host>:8080            # API ของ BOP ใช้ลงทะเบียน Job ตัวเอง
+#   BOP_REGISTRATION_TOKEN=<อย่างน้อย 16 ตัวอักษร ตรงกับที่ตั้งให้ bop-api>
+services:
+  example-jobs:
+    build: .
+    restart: unless-stopped
+    environment:
+      TEMPORAL_ADDRESS: ${TEMPORAL_ADDRESS:?set TEMPORAL_ADDRESS to the BOP Temporal host:port}
+      TEMPORAL_NAMESPACE: default
+      TASK_QUEUE: example-jobs-queue # ต้องไม่ใช่ bop-workflows และไม่ซ้ำกับ Job ของทีมอื่นที่ไม่ได้ตั้งใจแชร์คิว
+      JOB_NAME: example-jobs         # ชื่อที่ลงทะเบียนใน BOP (ตัวพิมพ์เล็ก ตัวเลข ขีด)
+      BOP_URL: ${BOP_URL:-}
+      BOP_REGISTRATION_TOKEN: ${BOP_REGISTRATION_TOKEN:-}

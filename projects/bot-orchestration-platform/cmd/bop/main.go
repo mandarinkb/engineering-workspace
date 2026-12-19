@@ -159,6 +159,15 @@ func run() error {
 	// /readyz จะได้ไม่ ping database ที่ไม่มี
 	var serverOpts []apihttp.ServerOption
 	serverOpts = append(serverOpts, apihttp.WithJobRegistry(registry))
+	// BOP_REGISTRATION_TOKEN: ให้ container ลงทะเบียน Job ตัวเองด้วย Bearer token (เฉพาะ PUT /job-definitions/{name})
+	// ไม่ตั้ง = ปิดช่องทางนี้ token ถือเป็นความลับ ตั้งผ่านไฟล์นอก repo เท่านั้น
+	registrationToken, err := registrationTokenFromEnv(os.Getenv)
+	if err != nil {
+		return err
+	}
+	if registrationToken != "" {
+		serverOpts = append(serverOpts, apihttp.WithRegistrationToken(registrationToken))
+	}
 	if db != nil {
 		serverOpts = append(serverOpts, apihttp.WithDatabase(db))
 	}
@@ -247,6 +256,19 @@ func newLogger(db *pgxpool.Pool) apiLogger {
 		return memlogger.New()
 	}
 	return postgres.NewLogger(db)
+}
+
+// minRegistrationTokenLength คือความยาวต่ำสุดของ BOP_REGISTRATION_TOKEN token สั้นเดาง่ายและให้สิทธิ์แก้ทะเบียน Job
+const minRegistrationTokenLength = 16
+
+// registrationTokenFromEnv อ่าน BOP_REGISTRATION_TOKEN (ว่าง = ปิดช่องทางลงทะเบียนด้วย token) ตั้งแล้วสั้นเกินไป
+// ให้พังตั้งแต่ start แทนที่จะเปิดช่องที่เดาง่าย ข้อความ error ไม่ใส่ค่า token
+func registrationTokenFromEnv(get func(string) string) (string, error) {
+	token := get("BOP_REGISTRATION_TOKEN")
+	if token != "" && len(token) < minRegistrationTokenLength {
+		return "", fmt.Errorf("BOP_REGISTRATION_TOKEN must be at least %d characters", minRegistrationTokenLength)
+	}
+	return token, nil
 }
 
 // newJobDefinitionRepository เลือก implementation ของทะเบียน Job ตาม pool ที่ openDatabase คืนมา

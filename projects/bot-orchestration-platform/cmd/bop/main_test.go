@@ -234,3 +234,20 @@ func TestFailureNotifierConfig(t *testing.T) {
 		}
 	})
 }
+
+func TestRegistrationTokenFromEnv(t *testing.T) {
+	get := func(v string) func(string) string { return func(string) string { return v } }
+	if tok, err := registrationTokenFromEnv(get("")); err != nil || tok != "" {
+		t.Errorf("unset = (%q, %v), want disabled without error", tok, err)
+	}
+	if tok, err := registrationTokenFromEnv(get("0123456789abcdef")); err != nil || tok != "0123456789abcdef" {
+		t.Errorf("16 chars = (%q, %v), want accepted", tok, err)
+	}
+	_, err := registrationTokenFromEnv(get("short-token"))
+	if err == nil {
+		t.Fatal("a token shorter than 16 characters must be refused at startup")
+	}
+	if strings.Contains(err.Error(), "short-token") {
+		t.Errorf("the error must not echo the token: %v", err)
+	}
+}
