@@ -1,5 +1,5 @@
 import type { Bot, ConfigField } from "@/entities/bot";
-import type { DispatchMode, ScheduleStep } from "@/entities/schedule";
+import { hasExplicitDependencies, type DispatchMode, type ScheduleStep } from "@/entities/schedule";
 
 // dispatchModeOf derive DispatchMode จาก field ที่มีอยู่จริงใน step (ดู workflow.Step
 // ฝั่ง Go: TaskQueue/K8sJob เป็น optional field ที่ mutually exclusive กันโดยธรรมชาติ —
@@ -46,4 +46,53 @@ export function validateSteps(steps: ScheduleStep[], bots: Bot[] | undefined): s
     }
   }
   return null;
+}
+
+// ---- Dependency ระหว่าง step (depends_on) ---------------------------------------------------
+// กฎเดียวกับ backend: ไม่มี step ใดมี depends_on เลย = รันเรียงตัวต่อตัว (โหมดเดิม ไม่แนบ field) มีอย่างน้อยหนึ่ง
+// step = โหมดชัดเจน ทุก step ใช้ depends_on ที่ระบุ (ว่าง = เริ่มทันที) และ depends_on ชี้ได้เฉพาะ step ก่อนหน้า
+
+// enableDependencies สลับเข้าโหมดชัดเจนโดยเริ่มจากสายตรงเดิม (step i รอ step i-1) ให้ผลเท่าเดิมจนกว่าผู้ใช้จะแก้
+export function enableDependencies(steps: ScheduleStep[]): ScheduleStep[] {
+  return steps.map((s, i) => ({ ...s, depends_on: i === 0 ? [] : [i - 1] }));
+}
+
+// disableDependencies กลับสู่โหมดเดิม ลบ depends_on ออกทุก step
+export function disableDependencies(steps: ScheduleStep[]): ScheduleStep[] {
+  return steps.map((s) => {
+    const { depends_on: _dropped, ...rest } = s;
+    void _dropped;
+    return rest;
+  });
+}
+
+// toggleDependency ติ๊กเพิ่ม/เอาออกว่า step `index` รอ step `dep` และเก็บเรียงจากน้อยไปมาก
+export function toggleDependency(steps: ScheduleStep[], index: number, dep: number): ScheduleStep[] {
+  return steps.map((s, i) => {
+    if (i !== index) return s;
+    const current = s.depends_on ?? [];
+    const next = current.includes(dep) ? current.filter((d) => d !== dep) : [...current, dep].sort((a, b) => a - b);
+    return { ...s, depends_on: next };
+  });
+}
+
+// appendStep เพิ่ม step ท้ายสุด: ในโหมดชัดเจน step ใหม่รอ step สุดท้ายเดิม (กรณีทั่วไปคือต่อท้ายสาย)
+export function appendStep(steps: ScheduleStep[], empty: ScheduleStep): ScheduleStep[] {
+  const explicit = hasExplicitDependencies(steps);
+  const added: ScheduleStep = explicit && steps.length > 0 ? { ...empty, depends_on: [steps.length - 1] } : { ...empty };
+  return [...steps, added];
+}
+
+// removeStepAt ลบ step แล้วเลื่อน index ของ depends_on ที่ชี้เลยตำแหน่งนั้นลงหนึ่ง และ step ที่เคยรอตัวที่ลบ
+// จะรับ dependency ของตัวที่ลบแทน (ต่อสายข้าม ไม่ให้ผังขาดหรือกลายเป็น root โดยไม่ตั้งใจ)
+export function removeStepAt(steps: ScheduleStep[], index: number): ScheduleStep[] {
+  const removedDeps = steps[index]?.depends_on ?? [];
+  return steps
+    .filter((_, i) => i !== index)
+    .map((s) => {
+      if (s.depends_on === undefined) return s;
+      const bridged = s.depends_on.flatMap((d) => (d === index ? removedDeps : [d]));
+      const shifted = bridged.map((d) => (d > index ? d - 1 : d));
+      return { ...s, depends_on: [...new Set(shifted)].sort((a, b) => a - b) };
+    });
 }

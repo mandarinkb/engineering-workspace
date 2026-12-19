@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { StepResult } from "../model/types";
-import { buildPipelineNodes } from "./pipeline";
+import { buildDagNodes, buildPipelineNodes, isDagRun } from "./pipeline";
 
 const STEPS: StepResult[] = [
   { step_index: 0, bot_name: "http-status-checker", summary: "200 OK" },
@@ -40,5 +40,35 @@ describe("buildPipelineNodes", () => {
   it("เติม node running เมื่อ status เป็นชื่อสั้นแบบที่ backend ส่งจริง (\"Running\")", () => {
     const nodes = buildPipelineNodes(STEPS, "Running");
     expect(nodes.at(-1)?.status).toBe("running");
+  });
+});
+
+describe("isDagRun / buildDagNodes", () => {
+  const dagResults: StepResult[] = [
+    { step_index: 2, bot_name: "c", status: "succeeded", depends_on: [0], summary: "ok" },
+    { step_index: 0, bot_name: "a", status: "succeeded" },
+    { step_index: 1, bot_name: "b", status: "failed", depends_on: [0], error: "boom" },
+    { step_index: 3, bot_name: "d", status: "skipped", depends_on: [1], skipped_because: 1 },
+  ];
+
+  it("ผลที่มี status = DAG, ผลสายตรงเก่าที่ไม่มี status = ไม่ใช่", () => {
+    expect(isDagRun(dagResults)).toBe(true);
+    expect(isDagRun([{ step_index: 0, bot_name: "a", summary: "ok" }])).toBe(false);
+    expect(isDagRun([])).toBe(false);
+  });
+
+  it("เรียง node ตาม step_index และคงสถานะ/dependency/ต้นเหตุการข้าม", () => {
+    const nodes = buildDagNodes(dagResults);
+    expect(nodes.map((n) => n.stepIndex)).toEqual([0, 1, 2, 3]);
+    expect(nodes.map((n) => n.status)).toEqual(["succeeded", "failed", "succeeded", "skipped"]);
+    expect(nodes.map((n) => n.deps)).toEqual([[], [0], [0], [1]]);
+    expect(nodes[3].skippedBecause).toBe(1);
+    expect(nodes[1].error).toBe("boom");
+  });
+
+  it("ไม่แก้ array เดิม", () => {
+    const copy = [...dagResults];
+    buildDagNodes(dagResults);
+    expect(dagResults).toEqual(copy);
   });
 });

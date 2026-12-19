@@ -63,15 +63,15 @@ step 0 ─┤
 - `ValidateSteps` เพิ่มกฎ: index ต้องอยู่ในช่วง `0 ≤ d < i`, ไม่ซ้ำ ข้อความ error ระบุ `steps[i].depends_on`
 
 ### Execution (`internal/external/temporal/workflow.go`)
-- **Versioning ต้องมี:** ใช้ `workflow.GetVersion` เพื่อให้ Workflow Run ที่ค้างอยู่ในเวอร์ชันเดิม replay ด้วย loop เดิมได้ ส่วน run ใหม่ใช้ตัวรันแบบใหม่ ห้ามแก้ loop เดิมเงียบๆ เพราะ Temporal replay จะพัง (non-determinism error)
+- **เลือกตัวรันจาก input (ตัดสินใจตอน implement แทน `workflow.GetVersion`):** `Execute` เป็นตัวเลือก — Workflow ที่ไม่มี `depends_on` เลย (รวม Run ทุกตัวที่เริ่มก่อนมีฟีเจอร์นี้ ซึ่ง input ใน history ไม่มี field นี้) ใช้ตัวรันสายตรงเดิมที่ไม่ถูกแตะ (`executeSequential`) ส่วนที่มี `depends_on` ใช้ตัวรันใหม่ (`executeDAG`) replay จึงปลอดภัยโดยโครงสร้าง ไม่ต้องมี marker ใน history และมี replay test จาก history จริงยืนยัน ห้ามแก้ `executeSequential` เงียบๆ
 - ตัวรันใหม่: เริ่ม Step ที่ไม่มี dependency ค้าง ด้วย `workflow.Go` + future/Selector (ห้ามใช้ goroutine ปกติ) รอจน Step ใดจบ แล้วคำนวณว่า Step ใดพร้อม/ต้องข้าม วนจนทุก Step มีสถานะสุดท้าย
 - Step จะ **ข้าม** เมื่อมี dependency ตัวใดตัวหนึ่งเป็น `failed` หรือ `skipped` (ลามตามสาย)
 - ค่าที่ Execute คืน: slice ผลลัพธ์เรียงตาม `step_index` พร้อม error รวมถ้ามี Step ล้มเหลว (ทำให้ Temporal ตัดสิน Run เป็น failed) Step ที่ถูกข้ามไม่ก่อ error ของตัวเอง
-- query handler `steps` คืนผลล่าสุดรวม Step ที่ `running` อยู่ (ปัจจุบันคืนเฉพาะ Step ที่จบแล้ว) เพราะหลาย Step รันพร้อมกัน จึงเดาจาก "Step ที่ยังไม่มีผล" ไม่ได้อีก
+- query handler `steps` ของตัวรันใหม่คืนทุก Step รวมที่ `pending`/`running` เพราะหลาย Step รันพร้อมกัน จึงเดาจาก "Step ที่ยังไม่มีผล" ไม่ได้อีก (ตัวรันเดิมยังคืนเฉพาะ Step ที่จบแล้ว)
 - activity (`RunStep`, `K8sJobActivityName`) ไม่เปลี่ยน log ผูกกับ workflow ID + ลำดับ Step + Attempt อยู่แล้ว จึงไม่ชนกันเมื่อรันขนาน
 
 ### Result และ API
-- `StepResult` เพิ่ม `status` (`succeeded|failed|skipped|running`) และ `depends_on` (ส่งกลับ **ทุกครั้ง** ในโหมดชัดเจน และในโหมดเดิมส่งค่าที่ derive แล้ว `[i-1]` เพื่อให้ client วาดผังเหมือนกัน) และสำหรับ `skipped` มี `skipped_because` (index ของ Step ต้นเหตุ)
+- `StepResult` เพิ่ม `status` (`pending|running|succeeded|failed|skipped` — `pending` เพิ่มจากที่ร่างแรกเพื่อให้เห็นทุก Step ตั้งแต่เริ่มรัน), `depends_on` (ว่าง = root) และสำหรับ `skipped` มี `skipped_because` (index ของ Step ที่ล้มเหลวจริงเป็นต้นเหตุ) ฟิลด์เหล่านี้มีเฉพาะผลของ Workflow ที่มี `depends_on` (ตัวรันใหม่) ผลของโหมดเดิมไม่มี และ client ตีความว่า "ไม่มี status = derive จาก error, ไม่มี depends_on = รอ Step ก่อนหน้า" (ไม่เติมค่า derive ฝั่ง backend เพื่อไม่แตะผลของตัวรันเดิม)
 - ผลของ run เก่าที่ไม่มี `status`: client derive เดิม (มี `error` = failed, ไม่มี = succeeded) เก็บ logic นี้ไว้ใน dashboard
 - `POST /workflow-runs` และ `POST/PUT /schedules` รับ `depends_on` ใน steps; `GET /schedules/{id}` และ `GET /workflow-runs/{id}` ส่งกลับ
 - สถานะรวมของ Workflow Run ยังมาจาก Temporal เหมือนเดิม (Completed/Failed ฯลฯ) ไม่เพิ่มสถานะใหม่
@@ -113,8 +113,10 @@ step 0 ─┤
 3. กฎโหมดของทั้ง Workflow: ไม่มี `depends_on` เลย = โหมดเดิม, มีแม้ตัวเดียว = ชัดเจนทั้งหมด
 
 ยังเปิดอยู่ (ตรวจตอนทำ ticket 02):
-4. **ผลต่อ Run ที่ค้างอยู่ตอน deploy:** ยังไม่ได้ตรวจว่า run ที่ค้างและ Schedule ที่ถูกสร้างก่อนหน้านี้ทำงานต่อได้จริง ต้องยืนยันด้วย replay test ก่อน deploy ไม่ใช่เดา
-5. **ข้อสมมติที่ยังไม่ได้ตรวจในโค้ด:** ชุดทดสอบ Temporal test environment รองรับ `workflow.Go` และการรัน activity ขนานได้ตามที่ใช้ใน seam B ปัจจุบัน; query handler `steps` ตอบ Step ที่ running ได้ตามที่ spec นี้ต้องการ
+4. ~~ผลต่อ Run ที่ค้างอยู่~~ **ตรวจแล้ว:** replay test (`replay_test.go`) ใช้ history จริงสองไฟล์ที่บันทึกจาก Mini PC ก่อนแก้ ผ่านกับโค้ดใหม่ และ Run เก่าเข้าตัวรันเดิมโดยโครงสร้าง
+5. ~~ข้อสมมติเรื่อง test environment~~ **ตรวจแล้ว:** test environment รันสอง activity ขนานได้จริง (เทสต์ rendezvous ล้มเมื่อบังคับให้รันทีละ step) และ query `steps` คืน Step ที่ pending/running ได้
+
+ยังไม่ได้ตรวจ: พฤติกรรมบน Temporal server จริงเมื่อมี Step รันขนาน (ต้อง deploy และรัน Bruno)
 
 ## Further Notes
 

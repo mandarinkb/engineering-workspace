@@ -40,3 +40,36 @@ export function buildPipelineNodes(steps: StepResult[], runStatus: string): Pipe
 
   return nodes;
 }
+
+// ---- Workflow ที่มี depends_on (กราฟแตกแขนง) -------------------------------------------------
+// Backend ส่งผลของ Workflow แบบนี้พร้อม status ครบทุก Step ตั้งแต่เริ่มรัน (รวม pending/running/skipped) และ
+// depends_on ของแต่ละ Step ต่างจาก Run สายตรงที่ไม่มีสองอย่างนี้ — จึงใช้ "มี status" เป็นตัวบอกว่าเป็นแบบ DAG
+
+export function isDagRun(steps: StepResult[]): boolean {
+  return steps.length > 0 && steps.some((s) => s.status !== undefined);
+}
+
+export interface DagNodeData {
+  stepIndex: number;
+  botName: string;
+  status: NonNullable<StepResult["status"]>;
+  deps: number[];
+  summary?: string;
+  error?: string;
+  skippedBecause?: number;
+}
+
+// buildDagNodes แปลงผลลัพธ์เป็นข้อมูล node เรียงตาม step_index (query จาก Temporal ไม่รับประกันลำดับ)
+export function buildDagNodes(steps: StepResult[]): DagNodeData[] {
+  return [...steps]
+    .sort((a, b) => a.step_index - b.step_index)
+    .map((s) => ({
+      stepIndex: s.step_index,
+      botName: s.bot_name,
+      status: s.status ?? (s.error ? "failed" : "succeeded"),
+      deps: s.depends_on ?? [],
+      summary: s.summary,
+      error: s.error,
+      skippedBecause: s.skipped_because,
+    }));
+}

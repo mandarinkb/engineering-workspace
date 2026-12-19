@@ -18,10 +18,13 @@ export function StepResultList({ steps }: StepResultListProps) {
         <li key={step.step_index} className="rounded-lg border border-gray-200 p-3">
           <p className="font-mono text-sm">
             step {step.step_index}: {step.bot_name}
+            {step.status && <span className="ml-2 text-xs text-gray-500">({step.status})</span>}
           </p>
           {/* step ที่ล้มเหลวมี error แต่ไม่มี summary (คนละกันเสมอ ดู StepResult ฝั่ง Go
               ที่ activity.go/temporal.go) แสดง error เป็นสีแดงแยกจาก summary ปกติ */}
-          {step.error ? (
+          {step.status === "skipped" ? (
+            <p className="mt-1 text-sm text-gray-500">ข้ามเพราะ step {step.skipped_because} ล้มเหลว</p>
+          ) : step.error ? (
             <p className="mt-1 text-sm text-red-600">{step.error}</p>
           ) : (
             <p className="mt-1 text-sm text-gray-600">{step.summary}</p>

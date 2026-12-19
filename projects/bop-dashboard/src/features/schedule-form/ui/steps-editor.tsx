@@ -1,9 +1,20 @@
 "use client";
 
-import type { Bot } from "@/entities/bot";
-import type { DispatchMode, ScheduleStep } from "@/entities/schedule";
+import { useState } from "react";
 
-import { configSchemaFor, dispatchModeOf, EMPTY_STEP } from "../lib/steps";
+import type { Bot } from "@/entities/bot";
+import { hasExplicitDependencies, type DispatchMode, type ScheduleStep } from "@/entities/schedule";
+
+import {
+  appendStep,
+  configSchemaFor,
+  disableDependencies,
+  dispatchModeOf,
+  EMPTY_STEP,
+  enableDependencies,
+  removeStepAt,
+  toggleDependency,
+} from "../lib/steps";
 
 const DISPATCH_MODE_LABELS: Record<DispatchMode, string> = {
   local: "Local Bot",
@@ -25,17 +36,27 @@ export function StepsEditor({ steps, onChange, bots }: StepsEditorProps) {
     onChange(steps.map((s, i) => (i === index ? fn(s) : s)));
   }
 
+  // เปิดใช้ dependency แล้ว = ผู้ใช้เลือกเองว่า step ไหนรอ step ไหน (รันขนานได้) ปิด = เรียงตัวต่อตัวเหมือนเดิม
+  // ใช้ทั้ง state ในเครื่อง (เปิดสวิตช์ตอนมี step เดียวซึ่งยังไม่มี depends_on ให้เห็น) และดูจาก steps
+  // (ตอนแก้ Schedule ที่มี depends_on อยู่แล้ว)
+  const [dependenciesOn, setDependenciesOn] = useState(false);
+  const explicit = dependenciesOn || hasExplicitDependencies(steps);
+
+  function toggleExplicit(on: boolean) {
+    setDependenciesOn(on);
+    onChange(on ? enableDependencies(steps) : disableDependencies(steps));
+  }
   function addStep() {
-    onChange([...steps, EMPTY_STEP]);
+    onChange(appendStep(steps, EMPTY_STEP));
   }
   function removeStep(index: number) {
-    onChange(steps.filter((_, i) => i !== index));
+    onChange(removeStepAt(steps, index));
   }
   function setStepBot(index: number, botName: string) {
     // เปลี่ยน bot ของ step นี้ต้องล้าง config เดิมทิ้งเสมอ เพราะ config field ของ bot
     // ใหม่อาจไม่ตรงกับของ bot เดิมเลย (คนละ key กัน) เก็บ config เก่าไว้จะสับสน
     // ส่วน max_attempts ไม่ผูกกับ bot ตัวไหน จึงเก็บค่าเดิมไว้
-    update(index, (s) => ({ bot_name: botName, config: {}, max_attempts: s.max_attempts }));
+    update(index, (s) => ({ bot_name: botName, config: {}, max_attempts: s.max_attempts, depends_on: s.depends_on }));
   }
   // setStepMaxAttempts รับค่าจากช่องตัวเลข — ช่องว่างแปลงเป็น undefined เพื่อไม่ส่ง field นี้
   // ไปเลย (backend ใช้ค่าเริ่มต้น 3) ส่วนค่าที่ไม่ถูกต้องเก็บไว้ตามที่พิมพ์ ให้ validateSteps บอก error
@@ -56,7 +77,7 @@ export function StepsEditor({ steps, onChange, bots }: StepsEditorProps) {
       // สร้าง base object จาก field ที่รู้จักตรงๆ (ไม่ destructure แล้วทิ้ง
       // task_queue/k8s_job เดิม) เพื่อเคลียร์ทั้งสอง field นี้ให้แน่ใจว่าไม่มีค่าเก่า
       // ของโหมดก่อนหน้าค้างอยู่ ไม่ว่าจะสลับมาโหมดไหนก็ตาม
-      const base: ScheduleStep = { bot_name: s.bot_name, config: s.config, max_attempts: s.max_attempts };
+      const base: ScheduleStep = { bot_name: s.bot_name, config: s.config, max_attempts: s.max_attempts, depends_on: s.depends_on };
       if (mode === "remote_task_queue") return { ...base, task_queue: "" };
       if (mode === "k8s_job") return { ...base, k8s_job: { image: "" } };
       return base;
@@ -72,6 +93,21 @@ export function StepsEditor({ steps, onChange, bots }: StepsEditorProps) {
   return (
     <fieldset className="flex flex-col gap-4 rounded-lg border border-gray-200 p-4">
       <legend className="px-1 text-sm font-medium">Steps</legend>
+      <label className="flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={explicit}
+          onChange={(event) => toggleExplicit(event.target.checked)}
+          className="mt-1"
+        />
+        <span>
+          กำหนดเองว่า step ไหนรอ step ไหน (รันขนานได้)
+          <span className="block text-xs text-gray-500 dark:text-gray-400">
+            ปิดอยู่ = รันเรียงตัวต่อตัว และถ้า step ใดล้มเหลว step ที่เหลือไม่ถูกรัน
+            เปิดอยู่ = step ที่ไม่ต้องรอกันรันพร้อมกัน และถ้า step ใดล้มเหลว จะข้ามเฉพาะ step ที่รอมัน
+          </span>
+        </span>
+      </label>
       {steps.map((step, index) => (
         // key={index} ปลอดภัยตรงนี้เพราะ step แค่ append/remove ท้าย ไม่มี reorder
         // กลางทาง (เหมือนเหตุผลเดียวกับ job-log-viewer.tsx) — ถ้าในอนาคตเพิ่ม drag
@@ -98,6 +134,29 @@ export function StepsEditor({ steps, onChange, bots }: StepsEditorProps) {
               </option>
             ))}
           </select>
+          {explicit && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+              <span className="text-gray-600 dark:text-gray-400">รอ:</span>
+              {index === 0 ? (
+                <span className="text-gray-500">เริ่มทันที</span>
+              ) : (
+                <>
+                  {steps.slice(0, index).map((_, dep) => (
+                    <label key={dep} className="flex items-center gap-1">
+                      <input
+                        type="checkbox"
+                        checked={step.depends_on?.includes(dep) ?? false}
+                        onChange={() => onChange(toggleDependency(steps, index, dep))}
+                        aria-label={`step ${index + 1} รอ step ${dep + 1}`}
+                      />
+                      step {dep + 1}
+                    </label>
+                  ))}
+                  {(step.depends_on?.length ?? 0) === 0 && <span className="text-gray-500">(ไม่ติ๊กเลย = เริ่มทันที)</span>}
+                </>
+              )}
+            </div>
+          )}
 
           {configSchemaFor(bots, step.bot_name).map((field) => (
             <div key={field.key}>
