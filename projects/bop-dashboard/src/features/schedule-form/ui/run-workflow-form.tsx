@@ -4,9 +4,11 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { useBots } from "@/entities/bot";
+import { useJobDefinitions } from "@/entities/job-definition";
 import type { ScheduleStep } from "@/entities/schedule";
 
 import { useCreateWorkflowRun } from "../api/use-create-workflow-run";
+import { mergeBotsAndJobs, stepsForSubmit } from "../lib/job-options";
 import { EMPTY_STEP, validateSteps } from "../lib/steps";
 import { StepsEditor } from "./steps-editor";
 
@@ -17,6 +19,8 @@ import { StepsEditor } from "./steps-editor";
 export function RunWorkflowForm() {
   const router = useRouter();
   const { data: bots } = useBots();
+  const { data: jobDefs } = useJobDefinitions();
+  const merged = mergeBotsAndJobs(bots, jobDefs);
   const createRun = useCreateWorkflowRun();
 
   const [workflowName, setWorkflowName] = useState("");
@@ -33,14 +37,14 @@ export function RunWorkflowForm() {
       setFormError("กรอกชื่อ workflow");
       return;
     }
-    const stepsError = validateSteps(steps, bots);
+    const stepsError = validateSteps(steps, merged.all);
     if (stepsError) {
       setFormError(stepsError);
       return;
     }
 
     createRun.mutate(
-      { workflow_name: name, steps },
+      { workflow_name: name, steps: stepsForSubmit(steps, merged.isRegistryJob) },
       { onSuccess: (run) => router.push(`/workflow-runs/${encodeURIComponent(run.workflow_id)}`) },
     );
   }

@@ -9,12 +9,14 @@ import { z } from "zod";
 // รายชื่อ bot + config schema มาจาก entities/bot ซึ่งเป็นชั้นล่างกว่า features ตามกฎของ
 // FSD จึง import ได้ตามปกติ (เดิมตอนเป็น features/bots ต้องถือเป็นข้อยกเว้น cross-feature)
 import { useBots } from "@/entities/bot";
+import { useJobDefinitions } from "@/entities/job-definition";
 
 import { useCreateSchedule } from "../api/use-create-schedule";
 import { useUpdateSchedule } from "../api/use-update-schedule";
 import type { OverlapPolicy, ScheduleDetail, ScheduleStep } from "@/entities/schedule";
 
 import { initialCatchupWindow, validateCatchupWindow } from "../lib/catchup-window";
+import { mergeBotsAndJobs, stepsForSubmit } from "../lib/job-options";
 import { EMPTY_STEP, validateSteps } from "../lib/steps";
 import { StepsEditor } from "./steps-editor";
 
@@ -53,6 +55,8 @@ export function ScheduleForm({ initial }: ScheduleFormProps) {
   const isEdit = initial !== undefined;
 
   const { data: bots } = useBots();
+  const { data: jobDefs } = useJobDefinitions();
+  const merged = mergeBotsAndJobs(bots, jobDefs);
 
   const {
     register,
@@ -87,7 +91,7 @@ export function ScheduleForm({ initial }: ScheduleFormProps) {
   const onSubmit = handleSubmit((shell) => {
     setFormError(null);
 
-    const stepsError = validateSteps(steps, bots);
+    const stepsError = validateSteps(steps, merged.all);
     if (stepsError) {
       setFormError(stepsError);
       return;
@@ -117,12 +121,12 @@ export function ScheduleForm({ initial }: ScheduleFormProps) {
 
     if (isEdit && initial) {
       updateSchedule.mutate(
-        { workflow_name: shell.workflow_name, steps, spec, overlap, catchup_window_seconds },
+        { workflow_name: shell.workflow_name, steps: stepsForSubmit(steps, merged.isRegistryJob), spec, overlap, catchup_window_seconds },
         { onSuccess: () => router.push(`/schedules/${initial.id}`) },
       );
     } else {
       createSchedule.mutate(
-        { id: shell.id, workflow_name: shell.workflow_name, steps, spec, overlap, catchup_window_seconds },
+        { id: shell.id, workflow_name: shell.workflow_name, steps: stepsForSubmit(steps, merged.isRegistryJob), spec, overlap, catchup_window_seconds },
         { onSuccess: (created) => router.push(`/schedules/${created.id}`) },
       );
     }

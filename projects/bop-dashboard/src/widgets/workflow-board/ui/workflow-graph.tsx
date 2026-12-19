@@ -1,3 +1,5 @@
+import { useBots } from "@/entities/bot";
+import { useJobDefinitions } from "@/entities/job-definition";
 import { resolveDependencies, type ScheduleStep } from "@/entities/schedule";
 import { DagGraph, type DagNode } from "@/shared/ui";
 
@@ -18,6 +20,12 @@ function Terminal({ label }: { label: string }) {
 // ใช้ div + SVG ผ่าน DagGraph ไม่พึ่ง library กราฟ — ดู docs/specs/step-dependencies.md ฝั่ง backend
 export function WorkflowGraph({ steps }: { steps: ScheduleStep[] | undefined }) {
   const nodes = buildGraphNodes(steps);
+  // รู้จักชื่อไหนบ้าง: Bot ที่ฝังอยู่ + Job ในทะเบียน — Step ที่ส่งไปคิวภายนอกแต่ชื่อไม่อยู่ในทั้งสองกลุ่ม (เช่น Job ที่ถูกลบจาก
+  // ทะเบียนไปแล้ว หรือระบุคิวเองตั้งแต่แรก) ติดป้ายบอกไว้ ยังทำงานได้ตามเดิมเพราะ Step เก็บคิวไว้เอง
+  const { data: bots } = useBots();
+  const { data: jobDefs } = useJobDefinitions();
+  const known = new Set([...(bots ?? []).map((b) => b.name), ...(jobDefs ?? []).map((d) => d.name)]);
+  const listsLoaded = bots !== undefined && jobDefs !== undefined;
 
   if (nodes.length === 0) {
     return <p className="text-sm text-gray-500">ไม่มีข้อมูล steps (schedule นี้อาจสร้างนอก BOP)</p>;
@@ -48,7 +56,15 @@ export function WorkflowGraph({ steps }: { steps: ScheduleStep[] | undefined }) 
               {[node.target && `→ ${node.target}`, ...node.configPairs].filter(Boolean).join(" · ")}
             </p>
           )}
-          <p className="text-xs text-gray-500 dark:text-gray-400">ลองสูงสุด {node.maxAttempts} ครั้ง</p>
+          <p className="truncate text-xs text-gray-500 dark:text-gray-400">
+            ลองสูงสุด {node.maxAttempts} ครั้ง
+            {listsLoaded && node.mode === "remote_task_queue" && !known.has(node.botName) && (
+              <span className="text-amber-700 dark:text-amber-400" title="ชื่อนี้ไม่อยู่ในทะเบียน Job (อาจถูกลบแล้ว หรือระบุคิวเอง) Step ยังรันต่อได้ตามคิวที่เก็บไว้">
+                {" "}
+                · ไม่อยู่ในทะเบียน
+              </span>
+            )}
+          </p>
         </div>
       ),
     })),
