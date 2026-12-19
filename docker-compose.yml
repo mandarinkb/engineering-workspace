@@ -115,6 +115,9 @@ services:
       # แจ้งเตือน Workflow Run ที่ล้มเหลวผ่าน webhook (docs/specs/run-failure-webhook.md) ว่าง = ปิด URL มักมี
       # token จึงไม่ใส่ในไฟล์นี้: ตั้ง BOP_FAILURE_WEBHOOK_URL ใน environment หรือไฟล์ที่ส่งด้วย --env-file
       BOP_FAILURE_WEBHOOK_URL: ${BOP_FAILURE_WEBHOOK_URL:-}
+      # ให้ container ลงทะเบียน Job ตัวเองได้ (Bearer เฉพาะ PUT /job-definitions/{name}) อย่างน้อย 16 ตัวอักษร ว่าง = ปิด
+      # ตั้งในไฟล์ที่ส่งด้วย --env-file นอก repo ห้าม commit ค่า token
+      BOP_REGISTRATION_TOKEN: ${BOP_REGISTRATION_TOKEN:-}
     ports:
       - "8080:8080"
 
