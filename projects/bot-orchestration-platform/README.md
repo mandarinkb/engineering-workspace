@@ -160,6 +160,19 @@ curl -X DELETE localhost:8080/schedules/check-example-com-v2
 
 BOP ไม่รันงานภายนอกในเครื่องเดียวกับตัวเอง (เลิกใช้ Bot `external-job` ที่ shell out ไปเรียก binary ตาม [ADR 0005](docs/adr/0005-remove-external-job-bot.md)) งานที่เขียนด้วยภาษาใดก็ได้ deploy เป็น container แยก แล้วให้ BOP สั่งผ่านสองทางด้านล่าง
 
+### ทะเบียน Job (Job Registry)
+
+ทะเบียนเก็บงานภายนอกที่ลงทะเบียนไว้ แก้ได้ขณะระบบรัน ไม่ต้อง deploy BOP ใหม่ ([spec](docs/specs/job-registry.md), สถานะ: กำลังทำทีละ ticket — ตอนนี้มี CRUD แล้ว ส่วนการใช้เป็น Step/Schedule และสถานะ worker ยังไม่มี)
+
+| Endpoint | หน้าที่ |
+|---|---|
+| `GET /job-definitions` | รายการทั้งหมด เรียงตามชื่อ |
+| `GET /job-definitions/{name}` | รายการเดียว (404 ถ้าไม่มี) |
+| `PUT /job-definitions/{name}` | สร้างใหม่ (201) หรือแทนที่ทั้งก้อน (200) body: `description`, `task_queue` (บังคับ), `config_schema` (`key`, `label`, `type` = `text` หรือ `url`, `required`), `default_timeout_seconds`, `default_max_attempts` |
+| `DELETE /job-definitions/{name}` | ลบ (204, 404 ถ้าไม่มี) |
+
+ทุก endpoint ต้องมี session กฎหลัก: ชื่อ `^[a-z0-9][a-z0-9-]{1,62}$` และห้ามซ้ำกับชื่อ Bot ที่ฝังอยู่ (409), `task_queue` ห้ามเป็น `bop-workflows` (คิวของ BOP เอง), config key ห้ามซ้ำและไม่เกิน 50 ช่อง ค่าใน config ถูกเก็บใน Temporal history แบบอ่านได้ **ห้ามใส่ความลับ**
+
 ### Timeout ต่อ job/step (per-job/per-step timeout)
 
 เดิมทั้งระบบใช้ timeout เดียวตายตัว 30 วินาที (`worker.NewPool` ใน `cmd/bop/main.go`, `ActivityOptions.StartToCloseTimeout` ใน `internal/external/temporal/workflow.go`) ทุก bot เหมือนกันหมด — ไม่พอสำหรับงานที่ใช้เวลานานกว่านั้นมาก จึงเพิ่มความสามารถกำหนด timeout ได้ต่อ job/step แต่ละครั้งแทน (ยังคง 30 วินาทีเป็นค่า default ถ้าไม่ได้ระบุมา — bot เดิมอย่าง `http-status-checker` ไม่กระทบเลย):

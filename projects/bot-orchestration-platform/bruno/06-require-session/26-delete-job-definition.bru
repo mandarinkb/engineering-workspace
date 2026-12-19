@@ -1,0 +1,21 @@
+meta {
+  name: Delete job definition without session
+  type: http
+  seq: 28
+}
+
+delete {
+  url: {{baseUrl}}/job-definitions/bruno-nosession
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: 
+}
+
+tests {
+  test("ตอบ 401 เมื่อไม่มี session", function () {
+    expect(res.getStatus()).to.equal(401);
+  });
+}

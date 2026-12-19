@@ -14,6 +14,10 @@ _Avoid_: Task, worker
 การสั่ง Bot หนึ่งตัวให้รันครั้งเดียวแบบเดี่ยวๆ ไม่ได้อยู่ใน Workflow
 _Avoid_: Task, run (เมื่อหมายถึง Job)
 
+**Job Definition (Job ในทะเบียน)**:
+รายการในทะเบียน Job ที่อธิบายงานชนิดหนึ่งซึ่ง container ภายนอกทำได้ — ชื่อ, task queue ที่ container ดึงงาน, ช่อง config ที่ต้องกรอก และค่าเริ่มต้น (timeout, จำนวนครั้งที่ลอง) เพิ่ม/แก้/ลบได้ขณะระบบรันโดยไม่ต้อง deploy BOP ต่างจาก **Job** ที่เป็นการรันครั้งเดียว และต่างจาก **Bot** ที่ฝังอยู่ในโค้ด BOP (ดู [spec](docs/specs/job-registry.md))
+_Avoid_: Job (เมื่อหมายถึงรายการในทะเบียน ให้ใช้ "Job Definition" หรือ "Job ในทะเบียน" เพื่อไม่สับสนกับ Job เดี่ยว)
+
 **Workflow**:
 ชุดของ Step ที่เรียงลำดับตายตัว รันต่อกันทีละ Step
 _Avoid_: Pipeline, flow (Flow สงวนไว้สำหรับ Flow Control ใน Phase 3)

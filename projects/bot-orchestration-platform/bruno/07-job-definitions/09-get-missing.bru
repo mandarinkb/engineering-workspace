@@ -1,0 +1,17 @@
+meta {
+  name: Get a job definition that does not exist
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/job-definitions/bruno-no-such-job
+  body: none
+  auth: none
+}
+
+tests {
+  test("ตอบ 404", function () {
+    expect(res.getStatus()).to.equal(404);
+  });
+}

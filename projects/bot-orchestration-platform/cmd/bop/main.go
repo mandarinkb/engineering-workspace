@@ -32,6 +32,7 @@ import (
 	apihttp "bop/internal/adapter/http" // ตั้งชื่อ alias เพราะ package นี้ก็ชื่อ "http" เหมือน net/http
 	"bop/internal/adapter/worker"
 	"bop/internal/domain/job"
+	"bop/internal/domain/jobdef"
 	"bop/internal/domain/logger"
 	"bop/internal/external/bots/httpstatus"
 	"bop/internal/external/temporal"
@@ -42,6 +43,7 @@ import (
 	authuc "bop/internal/usecase/auth"
 	"bop/internal/usecase/failurenotify"
 	jobuc "bop/internal/usecase/job"
+	"bop/internal/usecase/jobregistry"
 	"bop/internal/usecase/logretention"
 	scheduleuc "bop/internal/usecase/schedule"
 	workflowrunuc "bop/internal/usecase/workflowrun"
@@ -152,6 +154,9 @@ func run() error {
 	// db เป็น nil ในโหมด memory — ห้ามส่ง nil pointer เข้า WithDatabase (interface จะไม่เท่ากับ nil)
 	// /readyz จะได้ไม่ ping database ที่ไม่มี
 	var serverOpts []apihttp.ServerOption
+	// ทะเบียน Job (docs/specs/job-registry.md): เก็บใน PostgreSQL เมื่อมีฐานข้อมูล ไม่งั้นในหน่วยความจำ (หายเมื่อ
+	// restart) ชื่อ Bot ที่ฝังอยู่ใช้กันไม่ให้ลงทะเบียนชื่อซ้ำ
+	serverOpts = append(serverOpts, apihttp.WithJobRegistry(jobregistry.NewService(newJobDefinitionRepository(db), builtinBotNames(jobs))))
 	if db != nil {
 		serverOpts = append(serverOpts, apihttp.WithDatabase(db))
 	}
@@ -240,6 +245,26 @@ func newLogger(db *pgxpool.Pool) apiLogger {
 		return memlogger.New()
 	}
 	return postgres.NewLogger(db)
+}
+
+// newJobDefinitionRepository เลือก implementation ของทะเบียน Job ตาม pool ที่ openDatabase คืนมา
+func newJobDefinitionRepository(db *pgxpool.Pool) jobdef.Repository {
+	if db == nil {
+		return memory.NewJobDefinitionRepository()
+	}
+	return postgres.NewJobDefinitionRepository(db)
+}
+
+// builtinBotNames คืนฟังก์ชันที่ให้ชื่อ Bot ที่ฝังอยู่ใน BOP ตอนนี้
+func builtinBotNames(jobs *jobuc.Service) func() []string {
+	return func() []string {
+		bots := jobs.ListBots()
+		names := make([]string, 0, len(bots))
+		for _, b := range bots {
+			names = append(names, b.Name())
+		}
+		return names
+	}
 }
 
 // failureNotifierSettings คือค่าตั้งของงานแจ้งเตือน Run ที่ล้มเหลว (ดู docs/specs/run-failure-webhook.md)

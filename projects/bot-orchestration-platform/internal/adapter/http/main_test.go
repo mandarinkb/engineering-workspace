@@ -94,6 +94,12 @@ const (
 // ทดสอบแยกต่างหากแบบ end-to-end ไม่ใช่ unit test ระดับนี้)
 func newAPIServer(t *testing.T) (*apihttp.Server, *authuc.Service) {
 	t.Helper()
+	return newAPIServerWith(t)
+}
+
+// newAPIServerWith คือ newAPIServer ที่เพิ่ม ServerOption ได้ (เช่น ทะเบียน Job)
+func newAPIServerWith(t *testing.T, opts ...apihttp.ServerOption) (*apihttp.Server, *authuc.Service) {
+	t.Helper()
 	repo := memory.NewJobRepository()
 	log := memlogger.New()
 	pool := worker.NewPool(2, 5*time.Second, repo, log)
@@ -105,6 +111,7 @@ func newAPIServer(t *testing.T) (*apihttp.Server, *authuc.Service) {
 		workflowrunuc.NewService(healthyEngine{Engine: temporal.NewEngine(nil)}, log),
 		scheduleuc.NewService(temporal.NewScheduler(nil)),
 		auth,
+		opts...,
 	)
 	return srv, auth
 }

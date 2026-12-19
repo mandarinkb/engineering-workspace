@@ -1,0 +1,20 @@
+meta {
+  name: Get job definition
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/job-definitions/bruno-jobdef
+  body: none
+  auth: none
+}
+
+tests {
+  test("ตอบ 200 พร้อมค่าที่แก้ล่าสุด และ updated_at ไม่ก่อน created_at", function () {
+    expect(res.getStatus()).to.equal(200);
+    const d = res.getBody();
+    expect(d.description).to.equal("แก้แล้ว");
+    expect(Date.parse(d.updated_at)).to.be.at.least(Date.parse(d.created_at));
+  });
+}

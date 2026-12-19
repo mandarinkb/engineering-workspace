@@ -1,0 +1,28 @@
+meta {
+  name: Create job definition
+  type: http
+  seq: 1
+}
+
+put {
+  url: {{baseUrl}}/job-definitions/bruno-jobdef
+  body: json
+  auth: none
+}
+
+body:json {
+  {"description": "ทะเบียน Job สำหรับทดสอบ Bruno", "task_queue": "bruno-queue", "config_schema": [{"key": "report_id", "label": "Report ID", "type": "text", "required": true}, {"key": "callback_url", "label": "Callback URL", "type": "url", "required": false}], "default_timeout_seconds": 300, "default_max_attempts": 2}
+}
+
+tests {
+  test("ตอบ 201 พร้อมข้อมูลที่ตั้ง และ config_schema ครบ", function () {
+    expect(res.getStatus()).to.equal(201);
+    const d = res.getBody();
+    expect(d.name).to.equal("bruno-jobdef");
+    expect(d.task_queue).to.equal("bruno-queue");
+    expect(d.config_schema).to.have.lengthOf(2);
+    expect(d.default_timeout_seconds).to.equal(300);
+    expect(d.default_max_attempts).to.equal(2);
+    expect(d.created_at).to.be.a("string").and.not.empty;
+  });
+}

@@ -1,0 +1,25 @@
+meta {
+  name: Put job definition without session
+  type: http
+  seq: 27
+}
+
+put {
+  url: {{baseUrl}}/job-definitions/bruno-nosession
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: 
+}
+
+body:json {
+  {}
+}
+
+tests {
+  test("ตอบ 401 เมื่อไม่มี session", function () {
+    expect(res.getStatus()).to.equal(401);
+  });
+}

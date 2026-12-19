@@ -13,6 +13,7 @@ import (
 	"go.temporal.io/sdk/testsuite"
 
 	"bop/internal/domain/bot"
+	"bop/internal/domain/jobdef"
 	"bop/internal/domain/logger"
 	"bop/internal/domain/workflow"
 	"bop/internal/external/temporal"
@@ -364,5 +365,13 @@ func TestExecute_KubernetesJobStepFailsAfterMaxAttempts(t *testing.T) {
 			}
 			env.AssertExpectations(t)
 		})
+	}
+}
+
+// TestReservedTaskQueueMatchesBOPsOwnQueue: jobdef.ReservedTaskQueue ต้องเท่ากับคิวที่ worker ใน BOP ดึงจริง
+// ไม่งั้นทะเบียน Job จะปล่อยให้ Job ภายนอกใช้คิวของ BOP เอง
+func TestReservedTaskQueueMatchesBOPsOwnQueue(t *testing.T) {
+	if jobdef.ReservedTaskQueue != temporal.TaskQueueName {
+		t.Fatalf("jobdef.ReservedTaskQueue = %q, temporal.TaskQueueName = %q", jobdef.ReservedTaskQueue, temporal.TaskQueueName)
 	}
 }

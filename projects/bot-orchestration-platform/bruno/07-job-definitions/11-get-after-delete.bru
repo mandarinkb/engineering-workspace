@@ -1,0 +1,17 @@
+meta {
+  name: Get job definition after delete
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/job-definitions/bruno-jobdef
+  body: none
+  auth: none
+}
+
+tests {
+  test("ตอบ 404", function () {
+    expect(res.getStatus()).to.equal(404);
+  });
+}

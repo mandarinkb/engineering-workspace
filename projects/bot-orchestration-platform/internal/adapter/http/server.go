@@ -11,6 +11,7 @@ import (
 
 	authuc "bop/internal/usecase/auth"
 	jobuc "bop/internal/usecase/job"
+	"bop/internal/usecase/jobregistry"
 	scheduleuc "bop/internal/usecase/schedule"
 	workflowrunuc "bop/internal/usecase/workflowrun"
 )
@@ -22,7 +23,8 @@ type Server struct {
 	runs      *workflowrunuc.Service
 	schedules *scheduleuc.Service
 	auth      *authuc.Service
-	db        DatabasePinger // nil = โหมด memory ไม่มี database ให้ /readyz เช็ค
+	db        DatabasePinger       // nil = โหมด memory ไม่มี database ให้ /readyz เช็ค
+	jobdefs   *jobregistry.Service // nil = ไม่เปิด endpoint ของทะเบียน Job
 }
 
 // ServerOption ปรับค่าของ Server ตอนสร้าง (ใช้กับสิ่งที่ไม่จำเป็นเสมอ เช่น database)
@@ -38,6 +40,15 @@ func (o databaseOption) apply(s *Server) { s.db = o.db }
 // pointer ที่ห่อเป็น interface เพราะจะไม่เท่ากับ nil)
 func WithDatabase(db DatabasePinger) ServerOption {
 	return databaseOption{db: db}
+}
+
+type jobRegistryOption struct{ svc *jobregistry.Service }
+
+func (o jobRegistryOption) apply(s *Server) { s.jobdefs = o.svc }
+
+// WithJobRegistry เปิด endpoint ทะเบียน Job (/job-definitions) — ไม่ส่ง = ไม่มี route เหล่านี้
+func WithJobRegistry(svc *jobregistry.Service) ServerOption {
+	return jobRegistryOption{svc: svc}
 }
 
 // NewServer ผูก handler ทุกตัวเข้ากับ usecase ที่ส่งเข้ามา แล้วลงทะเบียน route ให้เรียบร้อย
@@ -118,6 +129,13 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /workflow-runs", s.handleCreateWorkflowRun)      // รัน step (1 หรือหลาย step) ทันทีแบบ ad-hoc โดยไม่ต้องสร้าง schedule ก่อน
 
 	s.mux.HandleFunc("GET /workflow-runs/{id}/steps/{index}/logs", s.handleGetWorkflowRunStepLogs) // ดู log ทุก Attempt ของ Step เดียวตามลำดับ Step
+
+	if s.jobdefs != nil {
+		s.mux.HandleFunc("GET /job-definitions", s.handleListJobDefinitions)            // ทะเบียน Job: รายการทั้งหมด
+		s.mux.HandleFunc("GET /job-definitions/{name}", s.handleGetJobDefinition)       // ดูรายการเดียว
+		s.mux.HandleFunc("PUT /job-definitions/{name}", s.handlePutJobDefinition)       // สร้างหรือแทนที่ทั้งก้อน (upsert)
+		s.mux.HandleFunc("DELETE /job-definitions/{name}", s.handleDeleteJobDefinition) // ลบรายการ
+	}
 
 	s.mux.HandleFunc("POST /login", s.handleLogin)   // ตรวจ credential แล้วออก JWT ใส่ httpOnly cookie (roadmap ข้อ 1.8)
 	s.mux.HandleFunc("POST /logout", s.handleLogout) // ล้าง cookie ทิ้ง
