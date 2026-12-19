@@ -15,4 +15,4 @@ Spec: [job-registry.md](../job-registry.md)
 - [x] `StepsEditor` รวมรายการ Bot ฝังอยู่กับ Job ในทะเบียน (แยกกลุ่ม); เลือก Job ในทะเบียนแล้วฟอร์ม config สร้างจาก schema และโหมด "รันที่ไหน" ถูกล็อก; Step แบบกำหนดคิวเอง/Kubernetes ยังใช้ได้ตามเดิม
 - [x] Step ในหน้า Schedule/Workflows ที่ชื่อ Job ไม่อยู่ในทะเบียนแล้วแสดงป้ายเตือน (ไม่พัง)
 - [x] unit test ของ logic รวมรายการและสร้างฟอร์มจาก schema; vitest, eslint, typecheck, `npm run build` ผ่าน
-- [ ] deploy แล้วเปิดดูหน้าจริง ทั้งธีมสว่างและมืด; อัปเดต `UI-GUIDE.md`
+- [ ] deploy แล้วเปิดดูหน้าจริง ทั้งธีมสว่างและมืด (UI-GUIDE.md อัปเดตแล้ว)
