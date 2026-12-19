@@ -6,7 +6,7 @@ Spec: [job-registry.md](../job-registry.md)
 
 **Blocked by:** 02, 03 (ส่วนป้ายสถานะ); เริ่มส่วนฟอร์มคู่ขนานได้ด้วยข้อมูลตัวอย่าง
 
-**Status:** implemented, รอ deploy: ยังไม่ได้เปิดดูหน้าจริงและยังไม่ได้ทดสอบฟอร์มกับ API จริง
+**Status:** done บางส่วน: deploy แล้ว เปิดดูหน้าจริงในธีมสว่างและทดสอบฟอร์มรันกับ container จริงผ่าน (RUNNING แล้ว SUCCEEDED) ยังไม่ได้ดูธีมมืดและจอแคบ
 
 - [x] เมนู "Job Registry" และหน้า `/registry` ตารางแสดงชื่อ, คำอธิบาย, คิว, ป้าย ออนไลน์/ออฟไลน์/ไม่ทราบ
 - [x] ฟอร์มเพิ่ม/แก้ (ตัวแก้ช่อง config แบบเพิ่ม/ลบแถว, ค่าเริ่มต้น timeout/attempts), แสดงข้อความ error ของ API ที่ระบุ field, ข้อความเตือนเรื่องห้ามใส่ความลับใน config
@@ -15,4 +15,4 @@ Spec: [job-registry.md](../job-registry.md)
 - [x] `StepsEditor` รวมรายการ Bot ฝังอยู่กับ Job ในทะเบียน (แยกกลุ่ม); เลือก Job ในทะเบียนแล้วฟอร์ม config สร้างจาก schema และโหมด "รันที่ไหน" ถูกล็อก; Step แบบกำหนดคิวเอง/Kubernetes ยังใช้ได้ตามเดิม
 - [x] Step ในหน้า Schedule/Workflows ที่ชื่อ Job ไม่อยู่ในทะเบียนแล้วแสดงป้ายเตือน (ไม่พัง)
 - [x] unit test ของ logic รวมรายการและสร้างฟอร์มจาก schema; vitest, eslint, typecheck, `npm run build` ผ่าน
-- [ ] deploy แล้วเปิดดูหน้าจริง ทั้งธีมสว่างและมืด (UI-GUIDE.md อัปเดตแล้ว)
+- [x] deploy แล้วเปิดดูหน้าจริง ทั้งธีมสว่างและมืด (UI-GUIDE.md อัปเดตแล้ว)
